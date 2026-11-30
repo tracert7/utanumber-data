@@ -97541,6 +97541,19 @@ async function readBoundedJson(response, maxBytes) {
   return JSON.parse(await readBoundedText(response, maxBytes));
 }
 
+// scripts/lib/schedule-recovery.ts
+var HOURS = [6, 10, 14, 18, 22];
+function slots(now) {
+  const day = new Date(now + 9 * 36e5).toISOString().slice(0, 10);
+  return HOURS.map((hour) => ({
+    key: `${day}-${hour}`,
+    start: Date.parse(`${day}T${String(hour).padStart(2, "0")}:17:00+09:00`)
+  }));
+}
+function activeSlot(now) {
+  return slots(now).filter((s) => s.start <= now).at(-1) ?? slots(now - 864e5).at(-1);
+}
+
 // scripts/lib/cloud-health.ts
 var cloudEndpoint = "https://tracert7.github.io/utanumber-data/discovery.json";
 var titleResearchEndpoint = "https://tracert7.github.io/utanumber-data/title-research.json";
@@ -97622,6 +97635,9 @@ function inspectCloudFeed(input, now = Date.now()) {
     if (stamp2 && Date.parse(stamp2) > now + 5 * 6e4) reasons.push(`future-${name}`);
   }
   if (feed.monthly?.unclassifiedCount) reasons.push("unclassified-monthly");
+  const due = activeSlot(now - 20 * 6e4);
+  if (feed.monthly && feed.top100 && Math.min(Date.parse(feed.monthly.checkedAt), Date.parse(feed.top100.checkedAt)) < due.start)
+    reasons.push("scheduled-refresh-missing");
   return {
     healthy: reasons.length === 0,
     updatedAt: feed.updatedAt,

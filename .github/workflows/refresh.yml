@@ -2,13 +2,21 @@ name: Refresh and publish UtaNumber data
 on:
   workflow_dispatch:
     inputs:
+      recovery_slot:
+        description: Missing Korea-time slot reserved by the recovery watchdog
+        type: string
+        required: false
       publish_only:
         description: Publish preserved validated state without querying TJ
         type: boolean
         required: false
         default: false
   schedule:
-    - cron: '17 1,5,9,13,21 * * *'
+    - cron: '17 21 * * *'
+    - cron: '17 1 * * *'
+    - cron: '17 5 * * *'
+    - cron: '17 9 * * *'
+    - cron: '17 13 * * *'
   push:
     branches: [main]
     paths:
@@ -46,13 +54,19 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Avoid duplicate automatic collection for the same slot
+        id: slot
+        env:
+          RECOVERY_SLOT: ${{ inputs.recovery_slot }}
+        run: node refresh-slot.mjs
       - name: Refresh official metadata or restore validated state
         id: refresh
         continue-on-error: true
         env:
           PUBLISH_ONLY: ${{ inputs.publish_only || false }}
+          SKIP_COLLECTION: ${{ steps.slot.outputs.skip_collection }}
         run: |
-          if [ "$PUBLISH_ONLY" = "true" ]; then
+          if [ "$PUBLISH_ONLY" = "true" ] || [ "$SKIP_COLLECTION" = "true" ]; then
             npm test
             npm run check
           else
@@ -68,6 +82,7 @@ jobs:
           git add state.json.gz
           if ! git diff --cached --quiet; then
             git commit -m "Refresh verified TJ metadata"
+            git pull --rebase origin main
             git push
           fi
       - name: Record validated public file hashes

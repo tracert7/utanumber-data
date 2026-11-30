@@ -1,6 +1,6 @@
 {
-  "build": "2026-11-30-pages-delivery-title-recovery",
-  "builtAt": "2026-11-30T03:06:14.717Z",
+  "build": "2026-11-30-slot-recovery",
+  "builtAt": "2026-11-30T11:06:01.734Z",
   "catalogSongs": 6645,
   "statePolicy": "Offline test input only; never upload state.json.gz or overwrite server block records",
   "offlineState": {
@@ -18,12 +18,15 @@
     "seed.json.gz",
     "cloud-self-test.mjs",
     "pages-delivery.mjs",
+    "schedule-watchdog.mjs",
+    "refresh-slot.mjs",
     "pages-delivery-self-test.mjs",
     "align-refresh-schedule.mjs",
     "package.json",
     "package-lock.json",
     ".github/workflows/refresh.yml",
     ".github/workflows/health.yml",
+    ".github/workflows/recovery.yml",
     "cloud-build.json"
   ],
   "inputs": [
@@ -73,7 +76,7 @@
     },
     {
       "file": "deploy/cloud-workflow.yml",
-      "sha256": "e84de69d9fc8e8a049bfbef72ddf8a9f9992f854b368c3f0053fa3b67c63e731"
+      "sha256": "b7fbca8c3701609403c4ce283b707284bf5c3daf9ae18e08448147cfc86ac4b1"
     },
     {
       "file": "deploy/pages-delivery-entry.ts",
@@ -82,6 +85,18 @@
     {
       "file": "deploy/pages-delivery-self-test.mjs",
       "sha256": "0513a0b41cc4f18b184a2e550e3711064a650e59c9554d355b15580d04f4d43b"
+    },
+    {
+      "file": "deploy/refresh-slot-entry.ts",
+      "sha256": "f6aeb150459234089e40a94f35f42a7eceea7165a298d9de2f606287d4d74cd7"
+    },
+    {
+      "file": "deploy/schedule-watchdog-entry.ts",
+      "sha256": "14f10a6cd93faedd2f0dc9d22286b4a63281c732cc4bd4b6f172a8b54a47c96e"
+    },
+    {
+      "file": "deploy/schedule-watchdog-workflow.yml",
+      "sha256": "cafe03714c6dada256d41772b7331411decf130b609bd1b39676cc347bf249ba"
     },
     {
       "file": "node_modules/entities/lib/esm/decode.js",
@@ -125,7 +140,7 @@
     },
     {
       "file": "scripts/lib/cloud-health.ts",
-      "sha256": "a6add8f1538539aa32147989231230d4ff0284311f2cc5ef7d96c79470380a23"
+      "sha256": "94c846e3abe24ef5f4b165b4b707000e8a7442a1e2bf6de88ebb3b37d0775bf6"
     },
     {
       "file": "scripts/lib/pages-delivery.ts",
@@ -134,6 +149,10 @@
     {
       "file": "scripts/lib/published-title.ts",
       "sha256": "90019d8b461f677fe6cdb00a2006504231fa6dc06f733e4244e842e828236231"
+    },
+    {
+      "file": "scripts/lib/schedule-recovery.ts",
+      "sha256": "9f08fd66404e972b038cf124bad167c620d3310772e5ab2eea621aa210e6630c"
     },
     {
       "file": "scripts/lib/title-source-client.ts",
@@ -145,7 +164,7 @@
     },
     {
       "file": "scripts/prepare-cloud.ts",
-      "sha256": "3eb02da139f818683a76b20687832270029f01fa8e24b8a1d1c36d2f56b1167a"
+      "sha256": "feb4c845aea8ce0c6f6a2b5af11bb69984c5bc6721649afd3c6067d64fe8889e"
     },
     {
       "file": "scripts/refresh-discovery.ts",
@@ -227,7 +246,7 @@
     },
     {
       "file": "monitor.mjs",
-      "sha256": "b0298388fa0bbf1c781f161b80b7e25e80f8b04fe5e6535448f3836d9ddaaa17"
+      "sha256": "10560753099be73c16eac1215182a33650f95c37544eb5380d3ff85a1a495ebf"
     },
     {
       "file": "seed.json.gz",
@@ -240,6 +259,14 @@
     {
       "file": "pages-delivery.mjs",
       "sha256": "d114878e236220a28e53fa60c74853d02f348d91279094ac4227c832af7a0f78"
+    },
+    {
+      "file": "schedule-watchdog.mjs",
+      "sha256": "96fc2af37ccbd47659e10ea72375021c8c45ced826ebff622a42039fc27429c5"
+    },
+    {
+      "file": "refresh-slot.mjs",
+      "sha256": "60aa9124874c9220890073904b416231bf15b398fe28a47d0d776d59d569ae31"
     },
     {
       "file": "pages-delivery-self-test.mjs",
@@ -259,11 +286,15 @@
     },
     {
       "file": ".github/workflows/refresh.yml",
-      "sha256": "e84de69d9fc8e8a049bfbef72ddf8a9f9992f854b368c3f0053fa3b67c63e731"
+      "sha256": "b7fbca8c3701609403c4ce283b707284bf5c3daf9ae18e08448147cfc86ac4b1"
     },
     {
       "file": ".github/workflows/health.yml",
       "sha256": "5f55aac1d75c103d78ac6fe71ab90310f4f4f1c9d37c9b874208082afd8889a7"
+    },
+    {
+      "file": ".github/workflows/recovery.yml",
+      "sha256": "cafe03714c6dada256d41772b7331411decf130b609bd1b39676cc347bf249ba"
     }
   ]
 }
