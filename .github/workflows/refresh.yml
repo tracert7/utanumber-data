@@ -1,15 +1,31 @@
 name: Refresh and publish UtaNumber data
 on:
   workflow_dispatch:
+    inputs:
+      publish_only:
+        description: Publish preserved validated state without querying TJ
+        type: boolean
+        required: false
+        default: false
   schedule:
     - cron: '17 1,5,9,13,21 * * *'
   push:
     branches: [main]
-    paths: [refresh.mjs, seed.json.gz, package.json, package-lock.json, .github/workflows/refresh.yml]
+    paths:
+      [
+        refresh.mjs,
+        monitor.mjs,
+        seed.json.gz,
+        package.json,
+        package-lock.json,
+        cloud-self-test.mjs,
+        pages-delivery.mjs,
+        pages-delivery-self-test.mjs,
+        align-refresh-schedule.mjs,
+        .github/workflows/refresh.yml,
+      ]
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 concurrency:
   group: utanumber-data-refresh
   cancel-in-progress: false
@@ -17,49 +33,33 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: write
+    outputs:
+      refresh_outcome: ${{ steps.refresh.outcome }}
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
+      site_hashes: ${{ steps.hashes.outputs.site_hashes }}
+      revision: ${{ steps.hashes.outputs.revision }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Refresh official metadata and validate last good snapshot
+      - name: Refresh official metadata or restore validated state
         id: refresh
         continue-on-error: true
-        run: npm run refresh
-      - name: Align refresh schedule metadata
+        env:
+          PUBLISH_ONLY: ${{ inputs.publish_only || false }}
         run: |
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs/promises';
-          import path from 'node:path';
-          import {gzipSync,gunzipSync} from 'node:zlib';
-          export function withRefreshHours(feed,hours){
-           if(!Array.isArray(hours)||!hours.length||new Set(hours).size!==hours.length||hours.some(h=>!Number.isInteger(h)||h<0||h>23))throw Error('Invalid refresh hours');
-           if(feed?.schemaVersion!==1||feed.schedule?.timezone!=='Asia/Seoul'||feed.top100?.entries?.length!==100)throw Error('Invalid discovery snapshot');
-           const ranks=feed.top100.entries.map(e=>e.rank),numbers=feed.top100.entries.map(e=>e.song?.registrations?.tj?.number);
-           if(new Set(ranks).size!==100||ranks.some(r=>!Number.isInteger(r)||r<1||r>100)||new Set(numbers).size!==100||numbers.some(n=>!/^\d+$/.test(n)))throw Error('Invalid chart identity');
-           return {...feed,schedule:{timezone:'Asia/Seoul',hours:[...hours]}};
-          }
-          export async function alignPublishedSchedule(root,hours,{dryRun=false}={}){
-           const changes=[];
-           for(const name of ['site/discovery.json','public/discovery.json','data/discovery/snapshot.json']){
-            const filename=path.join(root,name);let text;try{text=await fs.readFile(filename,'utf8');}catch(e){if(e.code==='ENOENT'&&name!=='site/discovery.json')continue;throw e;}
-            const next=withRefreshHours(JSON.parse(text),hours);changes.push({filename,name,bytes:Buffer.from(JSON.stringify(next,null,2)+'\n')});
-           }
-           let compressed;try{compressed=await fs.readFile(path.join(root,'state.json.gz'));}catch(e){if(e.code!=='ENOENT')throw e;}
-           if(compressed){const state=JSON.parse(gunzipSync(compressed).toString('utf8'));for(const key of ['public/discovery.json','data/discovery/snapshot.json'])if(state[key])state[key]=withRefreshHours(state[key],hours);changes.push({filename:path.join(root,'state.json.gz'),name:'state.json.gz',bytes:gzipSync(Buffer.from(JSON.stringify(state)),{level:9})});}
-           // Validate every input before writing anything. The provider times, numbers,
-           // rankings, errors and block records are preserved; this edits schedule metadata only.
-           if(!dryRun)for(const c of changes){await fs.writeFile(c.filename+'.schedule.tmp',c.bytes);await fs.rename(c.filename+'.schedule.tmp',c.filename);}
-           return {scheduleAligned:!dryRun,dryRun,hours,files:changes.map(c=>c.name)};
-          }
-          if(process.argv[1]?.endsWith('align-refresh-schedule.mjs'))console.log(JSON.stringify(await alignPublishedSchedule(process.cwd(),[6,10,14,18,22],{dryRun:process.argv.includes('--dry-run')})));
-          
-          console.log(JSON.stringify(await alignPublishedSchedule(process.cwd(),[6,10,14,18,22])));
-          NODE
+          if [ "$PUBLISH_ONLY" = "true" ]; then
+            npm test
+            npm run check
+          else
+            npm run refresh
+          fi
+      - name: Align refresh schedule metadata
+        run: node align-refresh-schedule.mjs
       - name: Preserve validated state and any access-block record
         if: always()
         run: |
@@ -70,13 +70,72 @@ jobs:
             git commit -m "Refresh verified TJ metadata"
             git push
           fi
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - name: Record validated public file hashes
+        id: hashes
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs/promises';
+          import crypto from 'node:crypto';
+          const hashes = {};
+          for (const name of ['discovery.json', 'title-research.json', 'title-reviews.json']) {
+            const bytes = await fs.readFile('site/' + name);
+            hashes[name] = crypto.createHash('sha256').update(bytes).digest('hex');
+          }
+          await fs.appendFile(process.env.GITHUB_OUTPUT, 'site_hashes=' + JSON.stringify(hashes) + '\n');
+          const feed = JSON.parse(await fs.readFile('site/discovery.json', 'utf8'));
+          await fs.appendFile(process.env.GITHUB_OUTPUT, 'revision=' + feed.updatedAt + '\n');
+          NODE
+      - name: Upload validated Pages artifact
+        id: upload
+        uses: actions/upload-pages-artifact@v4
         with:
           path: site
+          retention-days: 3
+  deploy:
+    needs: refresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url || steps.retry.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Wait for the exact uploaded artifact to become visible
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_ID: ${{ needs.refresh.outputs.artifact_id }}
+          PAGES_EXPECTED_REVISION: ${{ needs.refresh.outputs.revision }}
+        run: node pages-delivery.mjs
+      - uses: actions/configure-pages@v5
       - name: Publish verified public JSON
-        id: deployment
+        id: publish
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+      - name: Check artifact visibility before one deployment retry
+        if: steps.publish.outcome == 'failure'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_ID: ${{ needs.refresh.outputs.artifact_id }}
+          PAGES_EXPECTED_REVISION: ${{ needs.refresh.outputs.revision }}
+        run: node pages-delivery.mjs
+      - name: Retry deployment once without repeating official collection
+        id: retry
+        if: steps.publish.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+      - name: Verify public JSON matches all validated files
+        env:
+          EXPECTED_SITE_HASHES: ${{ needs.refresh.outputs.site_hashes }}
+        run: node pages-delivery.mjs --verify-published
       - name: Report source refresh failure after publishing fallback
-        if: steps.refresh.outcome == 'failure'
+        if: needs.refresh.outputs.refresh_outcome == 'failure'
         run: exit 1

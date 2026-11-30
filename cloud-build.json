@@ -1,117 +1,269 @@
 {
-  "build": "2026-11-20-continuous-title-research",
-  "builtAt": "2026-11-20T08:10:09.427Z",
-  "sourceCommit": "48198d408d56a60484d1e02efc23d4f6fa10b971",
+  "build": "2026-11-30-pages-delivery-title-recovery",
+  "builtAt": "2026-11-30T02:58:19.239Z",
   "catalogSongs": 6645,
-  "retiredMeanings": 0,
-  "seedFiles": [
-    "data/catalog.json",
-    "data/curated-search-aliases.json"
+  "statePolicy": "Offline test input only; never upload state.json.gz or overwrite server block records",
+  "offlineState": {
+    "sha256": "043b50979c379e851f0d23ab053bf87c5ec43654274546114badad7139c0d767",
+    "updatedAt": "2026-11-30T02:43:00.585Z"
+  },
+  "dependencies": {
+    "cheerio": "1.2.0",
+    "robots-parser": "3.0.1",
+    "zod": "4.6.7"
+  },
+  "uploadFiles": [
+    "refresh.mjs",
+    "monitor.mjs",
+    "seed.json.gz",
+    "cloud-self-test.mjs",
+    "pages-delivery.mjs",
+    "pages-delivery-self-test.mjs",
+    "align-refresh-schedule.mjs",
+    "package.json",
+    "package-lock.json",
+    ".github/workflows/refresh.yml",
+    ".github/workflows/health.yml",
+    "cloud-build.json"
   ],
-  "statePolicy": "Not uploaded; GitHub keeps its latest state and access-block record",
   "inputs": [
     {
-      "file": "scripts/prepare-cloud-title-repair.ts",
-      "sha256": "16b74be2264651e608ce50b655c317ccea3102f91406d6b58a8703459b39ce2a"
+      "file": "data/curated-search-aliases.json",
+      "sha256": "5d34f4e169731a04a643c11f7ae5d66c37d7c6471adb5a5788176d28e7cfd2ee"
     },
     {
-      "file": "scripts/refresh-discovery.ts",
-      "sha256": "3f50e7c5e7dde59d2de0e901ed39d87bd8fa44e52a9696e96394c463c18cf0f5"
-    },
-    {
-      "file": "scripts/research-discovery-titles.ts",
-      "sha256": "1773453eaa14d4ae01bc90c907eb02ca94d64b3f520df7d5c559e089a864add2"
-    },
-    {
-      "file": "scripts/lib/title-source.ts",
-      "sha256": "89319b92ae7ac6f10e20e89661385fba11c71718059dd8dde98c81d040fc168b"
-    },
-    {
-      "file": "scripts/lib/title-source-client.ts",
-      "sha256": "d905cf22418e23c17f61611d35431d59753beb2a217d69e47aa101676ce85c23"
-    },
-    {
-      "file": "scripts/lib/cloud-health.ts",
-      "sha256": "8c40e7f271421f80d210f4ca16a2f29624bb0d940b0e503c2808020fe09a7f8e"
-    },
-    {
-      "file": "data/title-research-sources.json",
-      "sha256": "3ec4cba0a75a4a823da96d5f74feba58e12de80e921ba5451de19bbbe0b79a98"
-    },
-    {
-      "file": "scripts/validate-discovery.ts",
-      "sha256": "cab08ef97d03e67ad8a7b54585737c8b6ba14e9c86975e33df2d419882b13ea6"
-    },
-    {
-      "file": "scripts/tj-response.ts",
-      "sha256": "8f2650e53f4733a43345b12c6df5d158f04878eedf2b600291abeea297443890"
-    },
-    {
-      "file": "src/title-policy.ts",
-      "sha256": "d5ebb1c7375cdc0362c02acc6c107804a5417af066c86dd238d24f151ed1c1e6"
-    },
-    {
-      "file": "src/researched-titles.ts",
-      "sha256": "7ccd4402567b36fb4d742837e4c8ffaaf1ce9b0ba7af099fa853b8157a140d1a"
-    },
-    {
-      "file": "data/researched-titles.ko.json",
-      "sha256": "fb561db6b31a284105a1d44d2b1f1fe1028db2d235ee19d72e6f8ad48c264180"
+      "file": "data/discovery-researched-titles.ko.json",
+      "sha256": "8d694f0e3feabb4c52482c783affb416721de44ea0d8cd6e340db42ed2f9cdb0"
     },
     {
       "file": "data/edited-readings.ko.json",
       "sha256": "a2ed819e8d97dd208ee9603c5b2d2f99f1eed385a3c69db750af8a99c3f9f4eb"
     },
     {
-      "file": "data/discovery-researched-titles.ko.json",
-      "sha256": "3e5b732a2c386f79a875924c99e37fdf7c8a4da41ae73c1d3e09eef5c729d0bc"
+      "file": "data/japanese-glyph-variants.json",
+      "sha256": "23411982fb9a0a35fd183706160eeb88ee16b93e7528e0b417eac4d8e1a7f34a"
     },
     {
-      "file": "src/domain.ts",
-      "sha256": "fe8bb65421cc0d95b68b67e0794da79417022ae9e3a04776d42a8dd02b88cde1"
+      "file": "data/researched-titles.ko.json",
+      "sha256": "fb561db6b31a284105a1d44d2b1f1fe1028db2d235ee19d72e6f8ad48c264180"
     },
     {
-      "file": "src/discovery.ts",
-      "sha256": "346868cdeb187ee8b925014e87869663215bc8f3a2dfe55f49c01421b7c72a9c"
+      "file": "data/title-research-sources.json",
+      "sha256": "3ec4cba0a75a4a823da96d5f74feba58e12de80e921ba5451de19bbbe0b79a98"
+    },
+    {
+      "file": "deploy/align-refresh-schedule.mjs",
+      "sha256": "ac0f829b7668ea2966f4ed7fae8b76673357e67837974455449dbca41a964509"
     },
     {
       "file": "deploy/cloud-entry.ts",
-      "sha256": "ed9bfe1fb33af7983e625a8fe77572eb26a76b7ba6b783c5dbda69d103cb804c"
+      "sha256": "1f6b30fc97f2fe83e9fe10f99c875bdf1f6f0e2c2669de4c8cea7520481e624d"
     },
     {
       "file": "deploy/cloud-health-entry.ts",
-      "sha256": "01d8c1d34a29ecc469fdb96ea66f848884c48b0d0072c791cee62fe52f5c2bb5"
+      "sha256": "c8cc490181f5d0f431cdb3d7deccbf482a31d375efddfe08e4d0ee3d84744c05"
+    },
+    {
+      "file": "deploy/cloud-health-workflow.yml",
+      "sha256": "9192f1ffcef8feed03ee7ef6683b931344b7d27e144e790d1afd5f849293359c"
     },
     {
       "file": "deploy/cloud-self-test.mjs",
-      "sha256": "26dacd1eae7c5af9256876e0dc2ea4e7c7187aa9fb7ef0271af5ae6cdaab555c"
+      "sha256": "bc8d8a945dbe4f5eaa57788173852d44b11b5cf22e1b1522c9dcc8bd4eeeb728"
+    },
+    {
+      "file": "deploy/cloud-workflow.yml",
+      "sha256": "e84de69d9fc8e8a049bfbef72ddf8a9f9992f854b368c3f0053fa3b67c63e731"
+    },
+    {
+      "file": "deploy/pages-delivery-entry.ts",
+      "sha256": "9d0fc89695ca6490514540fba58e547b1be3c812b3b31f6da104eb0d8d841e71"
+    },
+    {
+      "file": "deploy/pages-delivery-self-test.mjs",
+      "sha256": "0513a0b41cc4f18b184a2e550e3711064a650e59c9554d355b15580d04f4d43b"
+    },
+    {
+      "file": "node_modules/entities/lib/esm/decode.js",
+      "sha256": "cf3b65f4843c7dde17e938492454a95c6c24cff25cb6e9355ba915f37de1ca1f"
+    },
+    {
+      "file": "node_modules/entities/lib/esm/decode_codepoint.js",
+      "sha256": "9da79851b2a0213ba13ba8a393a730f9f9779d111baf6d6f6f335a8fb091537e"
+    },
+    {
+      "file": "node_modules/entities/lib/esm/encode.js",
+      "sha256": "c79e3ffa191a5fba999eaafc975d9888a073f38562ee036dd55a856b01510823"
+    },
+    {
+      "file": "node_modules/entities/lib/esm/escape.js",
+      "sha256": "cff4eb409e374c49311df5868a8957e9216955ec5207be1951deee2a54c8abf0"
+    },
+    {
+      "file": "node_modules/entities/lib/esm/generated/decode-data-html.js",
+      "sha256": "d7d493875740395ad71eaee1457a4e0d53feb5d82eaae98a8640e57754fcb2ac"
+    },
+    {
+      "file": "node_modules/entities/lib/esm/generated/decode-data-xml.js",
+      "sha256": "c016ab8ce42a686bfe2267c25120ac3440a4db292cc91399ffa91831e995adbe"
+    },
+    {
+      "file": "node_modules/entities/lib/esm/generated/encode-html.js",
+      "sha256": "45150e9a9796346d068dafeee1be8a26eb338456b662da5f3a4dd906816e3112"
+    },
+    {
+      "file": "node_modules/entities/lib/esm/index.js",
+      "sha256": "5b66e3763067098506cc3c12ff2c94d5d815691285bf8e4b902f77d612724b61"
+    },
+    {
+      "file": "public/catalog.json",
+      "sha256": "f4364145a59bc629b35f34a79cd100a76a0378715cbbaf1d29a66b0a44dbedc7"
+    },
+    {
+      "file": "scripts/collect-blog-title-metadata.mjs",
+      "sha256": "0dd2fd06f5d42fd4901ecf5d9e349c9ff5c7d01aca2fb6e029fde5354b4b9f70"
+    },
+    {
+      "file": "scripts/lib/cloud-health.ts",
+      "sha256": "a6add8f1538539aa32147989231230d4ff0284311f2cc5ef7d96c79470380a23"
+    },
+    {
+      "file": "scripts/lib/pages-delivery.ts",
+      "sha256": "7b3c27c14cf8d3b9d0635104af7b27143d161e4507f93b281695279d4a979e6c"
+    },
+    {
+      "file": "scripts/lib/published-title.ts",
+      "sha256": "90019d8b461f677fe6cdb00a2006504231fa6dc06f733e4244e842e828236231"
+    },
+    {
+      "file": "scripts/lib/title-source-client.ts",
+      "sha256": "9666c86bfe5b1065f4b4fd96917ce2b27076a24a39e838aa3649275966456bf3"
+    },
+    {
+      "file": "scripts/lib/title-source.ts",
+      "sha256": "796d1f657368fda460d311ec4c7fb130dacaea9a97e0014da0cc48804b911692"
+    },
+    {
+      "file": "scripts/prepare-cloud.ts",
+      "sha256": "3eb02da139f818683a76b20687832270029f01fa8e24b8a1d1c36d2f56b1167a"
+    },
+    {
+      "file": "scripts/refresh-discovery.ts",
+      "sha256": "da745643f02b1a174e8de759b49c92e8b37dfafd783952c7eeab2563a07b9071"
+    },
+    {
+      "file": "scripts/research-additional-blog-titles.ts",
+      "sha256": "1e1221481ca71427102d78dccc28b48c00ab868e41b5bb1510c21554e7f9b290"
+    },
+    {
+      "file": "scripts/research-discovery-titles.ts",
+      "sha256": "01ea70f05ea5404c3b368bf204006f1539cc318754e0e2082dceda21f05adc47"
+    },
+    {
+      "file": "scripts/research-jpop-tables.ts",
+      "sha256": "44d38c12a29a259c74672f3d62a22871ce106c95dd7756f2ef8e6ee0a89597e7"
+    },
+    {
+      "file": "scripts/research-title-index.ts",
+      "sha256": "cbe69ae17c7dbc1f900ed977b7f9e4722a605b89435952378d2321b1d9f13716"
+    },
+    {
+      "file": "scripts/tj-public-client.ts",
+      "sha256": "e3bb11667b243710076503b06e9e9d8d2fe15e2c05f6a3f5807c731def2676ef"
+    },
+    {
+      "file": "scripts/tj-response.ts",
+      "sha256": "1df7b1b0837625b42a3010aeb620c9128ff14fd7f67c52de81fc2687d1a7d4b5"
+    },
+    {
+      "file": "scripts/validate-discovery.ts",
+      "sha256": "04201de9c76a64b32cce09466e39d27c4a7bb6700331ea31264d9ecbf4adfaed"
+    },
+    {
+      "file": "src/data-limits.ts",
+      "sha256": "156109b03bf7b8202807ed18b0c427c32f90cafbd374276edccef4006ad584f0"
+    },
+    {
+      "file": "src/discovery-schedule.ts",
+      "sha256": "990134bd38322e16200c518f45632c636af1f8b6cdb2612f7a340b2ef0669d13"
+    },
+    {
+      "file": "src/discovery.ts",
+      "sha256": "b1a2667b1f0c4da370c789f426ce39a5462ee725304ceee8cadd4c5acf35fc0f"
+    },
+    {
+      "file": "src/domain.ts",
+      "sha256": "d6e164b6369433594b51c7c1097c549ae97f9e6dd8b5725b157c00a099bdd5ff"
+    },
+    {
+      "file": "src/http.ts",
+      "sha256": "77c377be4241c167edb2ded9ca075d23d0eaccc7983227f60f0a96a66ea5f9ae"
+    },
+    {
+      "file": "src/kana-draft.ts",
+      "sha256": "a617f1a7821eaf9bd6874a404af09d9078ba13a7125170142e7e45424c13cd64"
+    },
+    {
+      "file": "src/researched-titles.ts",
+      "sha256": "922c694162169a266469a7d39c495ceb5eadf8ad339997cedab49a0b525bd344"
+    },
+    {
+      "file": "src/title-policy.ts",
+      "sha256": "3cce831bd99dc7464a3e00107a927dadee80a02fd212bf8f02dc6a41a7030655"
+    },
+    {
+      "file": "src/title-presentation.ts",
+      "sha256": "73b86970ad110ac29e473f730574382f731317113c733236b0bf8365a885272c"
+    },
+    {
+      "file": "src/title-text.ts",
+      "sha256": "5f8fc0bbb084297f37cabba52d8e984750f52e626fb73be1724f129a75f8457f"
     }
   ],
   "outputs": [
     {
       "file": "refresh.mjs",
-      "sha256": "1374a60ccf9400fc53ea6b35bba4bde12118af0a48e2510e972babe3253f5762",
-      "bytes": 5999467
+      "sha256": "c7bc99d2e6cd7b95d1df9995183039f17797ea4083b77f3375b3eb7c21b425ea"
     },
     {
       "file": "monitor.mjs",
-      "sha256": "9afe6aefd2ed38d586a53176b9408ad8b05db13c5113ee800dbc7ccdc0c390d2",
-      "bytes": 5731829
+      "sha256": "b0298388fa0bbf1c781f161b80b7e25e80f8b04fe5e6535448f3836d9ddaaa17"
     },
     {
       "file": "seed.json.gz",
-      "sha256": "ead9d6f30b11855ad981ebbc15508c0965ac152d7030aff6acff2087c930d76b",
-      "bytes": 730330
+      "sha256": "6d1521b96e4cfbdff94f9666b9ef8b0b442ebfdb61ef8c8f8470651e53a05f8c"
     },
     {
       "file": "cloud-self-test.mjs",
-      "sha256": "26dacd1eae7c5af9256876e0dc2ea4e7c7187aa9fb7ef0271af5ae6cdaab555c",
-      "bytes": 11168
+      "sha256": "bc8d8a945dbe4f5eaa57788173852d44b11b5cf22e1b1522c9dcc8bd4eeeb728"
+    },
+    {
+      "file": "pages-delivery.mjs",
+      "sha256": "d114878e236220a28e53fa60c74853d02f348d91279094ac4227c832af7a0f78"
+    },
+    {
+      "file": "pages-delivery-self-test.mjs",
+      "sha256": "0513a0b41cc4f18b184a2e550e3711064a650e59c9554d355b15580d04f4d43b"
+    },
+    {
+      "file": "align-refresh-schedule.mjs",
+      "sha256": "ac0f829b7668ea2966f4ed7fae8b76673357e67837974455449dbca41a964509"
     },
     {
       "file": "package.json",
-      "sha256": "1c0eb3d871bd805dda67cc19ee9cee6c320a577c9c16e3750db7f4f3b2420fd5",
-      "bytes": 362
+      "sha256": "09da5b468586fafeb31b749f9dca8849f7137bc6c2eba0c3b4a214466f54b8ac"
+    },
+    {
+      "file": "package-lock.json",
+      "sha256": "ed435e43b154bebfc15849365743b0a93906c2d1e2d5dfed8ac4c81339042d71"
+    },
+    {
+      "file": ".github/workflows/refresh.yml",
+      "sha256": "e84de69d9fc8e8a049bfbef72ddf8a9f9992f854b368c3f0053fa3b67c63e731"
+    },
+    {
+      "file": ".github/workflows/health.yml",
+      "sha256": "9192f1ffcef8feed03ee7ef6683b931344b7d27e144e790d1afd5f849293359c"
     }
   ]
 }

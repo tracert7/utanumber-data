@@ -1,5 +1,3 @@
-// Generated UtaNumber cloud title-policy repair 2026-11-20. See cloud-build.json.
-
 // deploy/cloud-entry.ts
 import fs9 from "node:fs/promises";
 import { gzipSync, gunzipSync } from "node:zlib";
@@ -12,68 +10,106 @@ import { fileURLToPath } from "node:url";
 
 // src/domain.ts
 import { z } from "zod";
+
+// src/data-limits.ts
+var DATA_LIMITS = {
+  catalogBytes: 32 * 1024 * 1024,
+  discoveryBytes: 8 * 1024 * 1024,
+  providerBytes: 4 * 1024 * 1024,
+  sourceBytes: 2e6,
+  songs: 2e4,
+  monthlySongs: 2e3,
+  aliasesPerSong: 100,
+  textLength: 2e3,
+  urlLength: 4096,
+  idLength: 256,
+  savedBytes: 2 * 1024 * 1024
+};
+
+// src/domain.ts
 var companies = ["tj", "ky"];
 var normalize = (s) => s.normalize("NFKC").toLocaleLowerCase("en-US").replace(/[\p{Z}\s\p{P}]/gu, "");
-var timestamp = z.string().datetime();
-var source = z.string().url().refine((s) => {
-  const u = new URL(s);
-  return u.protocol === "https:" && ["www.tjmedia.com", "tjmedia.com", "kysing.kr"].includes(u.hostname);
+var timestamp = z.string().max(DATA_LIMITS.textLength).datetime();
+var source = z.string().max(DATA_LIMITS.urlLength).url().refine((s) => {
+  try {
+    const u = new URL(s);
+    return !u.username && !u.password && ["https://www.tjmedia.com", "https://tjmedia.com", "https://kysing.kr"].includes(u.origin);
+  } catch {
+    return false;
+  }
 }, "TJ \uB610\uB294 KYSing \uACF5\uC2DD HTTPS \uCD9C\uCC98\uB9CC \uD5C8\uC6A9");
 var aliasSchema = z.object({
-  text: z.string().trim().min(1),
+  text: z.string().max(DATA_LIMITS.textLength).trim().min(1),
   field: z.enum(["title", "artist"]),
   kind: z.enum(["reviewed", "generated"]),
-  reviewer: z.string().optional(),
-  generator: z.string().optional(),
+  reviewer: z.string().max(DATA_LIMITS.textLength).optional(),
+  generator: z.string().max(DATA_LIMITS.textLength).optional(),
   sourceUrl: source.optional(),
   sourcePage: z.number().int().positive().optional()
 }).strict().superRefine((a, ctx) => {
-  if (a.kind === "reviewed" && !a.reviewer) ctx.addIssue({ code: "custom", message: "\uAC80\uC218\uC790 \uD544\uC694" });
-  if (a.kind === "generated" && !a.generator) ctx.addIssue({ code: "custom", message: "\uC0DD\uC131 \uBC29\uC2DD \uD544\uC694" });
+  if (a.kind === "reviewed" && !a.reviewer)
+    ctx.addIssue({ code: "custom", message: "\uAC80\uC218\uC790 \uD544\uC694" });
+  if (a.kind === "generated" && !a.generator)
+    ctx.addIssue({ code: "custom", message: "\uC0DD\uC131 \uBC29\uC2DD \uD544\uC694" });
 });
 var registrationSchema = z.object({
   status: z.enum(["registered", "unregistered", "pending"]),
-  number: z.string().regex(/^\d{1,7}$/).optional(),
+  number: z.string().max(DATA_LIMITS.textLength).regex(/^\d{1,7}$/).optional(),
   sourceUrl: source.optional(),
   checkedAt: timestamp.optional(),
-  evidenceFile: z.string().regex(/^[a-zA-Z0-9_\-\p{L}]+\.json$/u).optional(),
-  sourceTitle: z.string().optional(),
-  sourceArtist: z.string().optional(),
-  absenceReason: z.string().optional(),
+  evidenceFile: z.string().max(DATA_LIMITS.textLength).regex(/^[a-zA-Z0-9_\-\p{L}]+\.json$/u).optional(),
+  sourceTitle: z.string().max(DATA_LIMITS.textLength).optional(),
+  sourceArtist: z.string().max(DATA_LIMITS.textLength).optional(),
+  absenceReason: z.string().max(DATA_LIMITS.textLength).optional(),
   lastAttemptAt: timestamp.optional(),
-  lastError: z.string().optional()
+  lastError: z.string().max(DATA_LIMITS.textLength).optional()
 }).strict().superRefine((r, ctx) => {
   const issue = (message) => ctx.addIssue({ code: "custom", message });
-  if (r.status === "registered" && (!r.number || !r.sourceTitle || !r.sourceArtist)) issue("\uB4F1\uB85D \uBC88\uD638\uC640 \uACF5\uC2DD \uC81C\uBAA9\xB7\uAC00\uC218 \uD544\uC694");
+  if (r.status === "registered" && (!r.number || !r.sourceTitle || !r.sourceArtist))
+    issue("\uB4F1\uB85D \uBC88\uD638\uC640 \uACF5\uC2DD \uC81C\uBAA9\xB7\uAC00\uC218 \uD544\uC694");
   if (r.status !== "registered" && r.number) issue("\uBBF8\uB4F1\uB85D/\uD655\uC778 \uC911\uC5D0 \uBC88\uD638 \uAE08\uC9C0");
-  if (r.status !== "pending" && (!r.sourceUrl || !r.checkedAt || !r.evidenceFile)) issue("\uD655\uC815 \uC0C1\uD0DC\uB294 \uACF5\uC2DD \uCD9C\uCC98\xB7\uD655\uC778 \uC2DC\uAC01\xB7\uC99D\uAC70 \uD544\uC694");
-  if (r.status === "unregistered" && !r.absenceReason) issue("\uBBF8\uB4F1\uB85D\uC740 \uC644\uC804\uD55C \uC870\uD68C \uBC94\uC704\uC640 \uAC80\uC218 \uADFC\uAC70 \uD544\uC694");
+  if (r.status !== "pending" && (!r.sourceUrl || !r.checkedAt || !r.evidenceFile))
+    issue("\uD655\uC815 \uC0C1\uD0DC\uB294 \uACF5\uC2DD \uCD9C\uCC98\xB7\uD655\uC778 \uC2DC\uAC01\xB7\uC99D\uAC70 \uD544\uC694");
+  if (r.status === "unregistered" && !r.absenceReason)
+    issue("\uBBF8\uB4F1\uB85D\uC740 \uC644\uC804\uD55C \uC870\uD68C \uBC94\uC704\uC640 \uAC80\uC218 \uADFC\uAC70 \uD544\uC694");
 });
 var songSchema = z.object({
-  id: z.string().regex(/^[a-z0-9-]+$/),
-  workId: z.string().min(1),
-  artistId: z.string().min(1),
-  titleKo: z.string().min(1),
-  artistKo: z.string().min(1),
-  titleOriginal: z.string().min(1),
-  artistOriginal: z.string().min(1),
-  version: z.string().min(1),
-  aliases: z.array(aliasSchema),
-  titleMeaningKo: z.object({ text: z.string().min(1), kind: z.enum(["editorial-literal", "proper-name"]), reviewer: z.string().min(1) }).strict().optional(),
-  localization: z.object({ title: z.enum(["reviewed", "official-reading", "generated", "pending"]), artist: z.enum(["reviewed", "official-reading", "generated", "pending"]) }).strict().optional(),
+  id: z.string().max(DATA_LIMITS.idLength).regex(/^[a-z0-9-]+$/),
+  workId: z.string().max(DATA_LIMITS.textLength).min(1),
+  artistId: z.string().max(DATA_LIMITS.textLength).min(1),
+  titleKo: z.string().max(DATA_LIMITS.textLength).min(1),
+  artistKo: z.string().max(DATA_LIMITS.textLength).min(1),
+  titleOriginal: z.string().max(DATA_LIMITS.textLength).min(1),
+  artistOriginal: z.string().max(DATA_LIMITS.textLength).min(1),
+  version: z.string().max(DATA_LIMITS.textLength).min(1),
+  aliases: z.array(aliasSchema).max(DATA_LIMITS.aliasesPerSong),
+  titleMeaningKo: z.object({
+    text: z.string().max(DATA_LIMITS.textLength).min(1),
+    kind: z.enum(["editorial-literal", "proper-name"]),
+    reviewer: z.string().max(DATA_LIMITS.textLength).min(1)
+  }).strict().optional(),
+  localization: z.object({
+    title: z.enum(["reviewed", "official-reading", "generated", "pending"]),
+    artist: z.enum(["reviewed", "official-reading", "generated", "pending"])
+  }).strict().optional(),
   registrations: z.object({ tj: registrationSchema, ky: registrationSchema }).strict()
 }).strict();
 var catalogBaseSchema = z.object({
   schemaVersion: z.literal(1),
   revision: timestamp,
-  coverage: z.object({ scope: z.enum(["verified-pilot", "official-web-snapshot"]), notice: z.string(), totalUniverse: z.null() }).strict(),
-  songs: z.array(songSchema)
+  coverage: z.object({
+    scope: z.enum(["verified-pilot", "official-web-snapshot"]),
+    notice: z.string().max(DATA_LIMITS.textLength),
+    totalUniverse: z.null()
+  }).strict(),
+  songs: z.array(songSchema).max(DATA_LIMITS.songs)
 }).strict();
 function validateCatalog(c, ctx) {
   const ids = /* @__PURE__ */ new Set(), numbers = /* @__PURE__ */ new Set(), identities = /* @__PURE__ */ new Set();
   for (const s of c.songs) {
     const identity2 = [s.workId, s.artistId, normalize(s.version)].join("|");
-    if (ids.has(s.id) || identities.has(identity2)) ctx.addIssue({ code: "custom", message: `\uC911\uBCF5 \uACE1/\uBC84\uC804 ${s.id}` });
+    if (ids.has(s.id) || identities.has(identity2))
+      ctx.addIssue({ code: "custom", message: `\uC911\uBCF5 \uACE1/\uBC84\uC804 ${s.id}` });
     ids.add(s.id);
     identities.add(identity2);
     const aliases = /* @__PURE__ */ new Set();
@@ -85,7 +121,8 @@ function validateCatalog(c, ctx) {
     for (const company of companies) {
       const r = s.registrations[company];
       if (!r) continue;
-      if (r.sourceUrl && company === "ky" !== (new URL(r.sourceUrl).hostname === "kysing.kr")) ctx.addIssue({ code: "custom", message: "\uD68C\uC0AC\uC640 \uCD9C\uCC98 \uBD88\uC77C\uCE58" });
+      if (r.sourceUrl && company === "ky" !== (new URL(r.sourceUrl).hostname === "kysing.kr"))
+        ctx.addIssue({ code: "custom", message: "\uD68C\uC0AC\uC640 \uCD9C\uCC98 \uBD88\uC77C\uCE58" });
       if (r.number) {
         const k = company + ":" + r.number;
         if (numbers.has(k)) ctx.addIssue({ code: "custom", message: `\uD68C\uC0AC\uBCC4 \uBC88\uD638 \uC911\uBCF5 ${k}` });
@@ -95,8 +132,10 @@ function validateCatalog(c, ctx) {
   }
 }
 var catalogSchema = catalogBaseSchema.superRefine(validateCatalog);
-var tjSongSchema = songSchema.extend({ registrations: z.object({ tj: registrationSchema }).strict() });
-var tjCatalogSchema = catalogBaseSchema.extend({ songs: z.array(tjSongSchema) }).superRefine(validateCatalog);
+var tjSongSchema = songSchema.extend({
+  registrations: z.object({ tj: registrationSchema }).strict()
+});
+var tjCatalogSchema = catalogBaseSchema.extend({ songs: z.array(tjSongSchema).max(DATA_LIMITS.songs) }).superRefine(validateCatalog);
 
 // src/discovery.ts
 import { z as z2 } from "zod";
@@ -97325,6 +97364,42 @@ var discovery_researched_titles_ko_default = {
           note: "\uC6D0\uC81C\xB7\uAC00\uC218\xB7\uACE1 \uBC84\uC804\uC744 \uB300\uC870\uD55C \uD55C\uAD6D\uC5B4 \uC81C\uBAA9 \uD45C\uAE30. \uAC00\uC0AC\xB7\uD0C0\uC0AC \uBC88\uD638 \uBBF8\uBCF4\uAD00. TJ \uB4F1\uB85D \uC815\uBCF4\uB294 \uACF5\uC2DD \uC218\uC9D1 \uC99D\uAC70\uB97C \uADF8\uB300\uB85C \uC720\uC9C0."
         }
       ]
+    },
+    {
+      songId: "tj-90240",
+      number: "90240",
+      titleOriginal: "\u96F2\u3092\u629C\u3051\u98A8\u4E0B\u3078\u79C1\u3060\u3051(TV\u30A2\u30CB\u30E1 '\u85AC\u5C4B\u306E\u3072\u3068\u308A\u3054\u3068' OP)",
+      artistOriginal: "\u30E8\u30EB\u30B7\u30AB",
+      artistKo: "\uC694\uB8E8\uC2DC\uCE74",
+      displayTitle: "\uAD6C\uB984\uC744 \uBE60\uC838\uB098\uC640 \uBC14\uB78C\uC774 \uD5A5\uD558\uB294 \uCABD\uC73C\uB85C \uB098\uB9CC\uC774",
+      subtitle: null,
+      aliases: [],
+      sources: [
+        {
+          publisher: "\uC9F1\uC9F1\uC774\uC758 \uC9F1\uC9F1\uD55C \uC77C\uC0C1",
+          url: "https://j-pop-playlist.tistory.com/1731",
+          checkedOn: "2026-11-30",
+          note: "\uC6D0\uC81C\xB7\uAC00\uC218\xB7\uACF5\uC2DD \uB4F1\uB85D \uBC84\uC804 \uB300\uC870. \uC81C\uBAA9/\uAC00\uC218 \uBA54\uD0C0\uB370\uC774\uD130\uB9CC \uC0AC\uC6A9\uD558\uBA70 \uBC88\uD638\uB294 TJ \uACF5\uC2DD \uC99D\uAC70\uB97C \uC720\uC9C0. \uCD9C\uCC98 \uC81C\uBAA9 \uD574\uC2DC 9105b32e31ea035c5e7a6ce6fe76bd003dde6de2c885963059231348e8cffd4c"
+        }
+      ]
+    },
+    {
+      songId: "tj-90232",
+      number: "90232",
+      titleOriginal: "\u5171\u72AF",
+      artistOriginal: "Mrs. GREEN APPLE",
+      artistKo: "\uBBF8\uC138\uC2A4 \uADF8\uB9B0 \uC560\uD50C",
+      displayTitle: "\uACF5\uBC94",
+      subtitle: null,
+      aliases: [],
+      sources: [
+        {
+          publisher: "\uC9F1\uC9F1\uC774\uC758 \uC9F1\uC9F1\uD55C \uC77C\uC0C1",
+          url: "https://j-pop-playlist.tistory.com/110",
+          checkedOn: "2026-11-30",
+          note: "\uC6D0\uC81C\xB7\uAC00\uC218\xB7\uACF5\uC2DD \uB4F1\uB85D \uBC84\uC804 \uB300\uC870. \uC81C\uBAA9/\uAC00\uC218 \uBA54\uD0C0\uB370\uC774\uD130\uB9CC \uC0AC\uC6A9\uD558\uBA70 \uBC88\uD638\uB294 TJ \uACF5\uC2DD \uC99D\uAC70\uB97C \uC720\uC9C0. \uCD9C\uCC98 \uC81C\uBAA9 \uD574\uC2DC fa9d32ad567f5ca9e39b0795433acd57463d81df40e47c9758435191e01d20b4"
+        }
+      ]
     }
   ]
 };
@@ -97341,7 +97416,10 @@ function titleWithoutTieIn(text) {
       depth--;
       if (depth === 0) {
         const group = text.slice(start, i + 1);
-        if (!/\b(?:OST|OP\d*|ED\d*|CM|TVCM)\b|OFFICIAL SONG|WINTER SPECIAL|Character\s*Song|挿入歌|主題歌|テーマソング|プロジェクト[^)]*ソング|ヒプノシスマイク|NHK\d+(?:祭)?ソング|ウタ from ONE PIECE FILM RED|^[(（]蒼穹のファフナー RIGHT OF LEFT[)）]$/i.test(group)) output += group;
+        if (!/\b(?:OST|OP\d*|ED\d*|CM|TVCM)\b|OFFICIAL SONG|WINTER SPECIAL|Character\s*Song|挿入歌|主題歌|テーマソング|プロジェクト[^)]*ソング|ヒプノシスマイク|NHK\d+(?:祭)?ソング|ウタ from ONE PIECE FILM RED|^[(（]蒼穹のファフナー RIGHT OF LEFT[)）]$/i.test(
+          group
+        ))
+          output += group;
       }
     } else if (depth === 0) output += text[i];
   }
@@ -97350,11 +97428,18 @@ function titleWithoutTieIn(text) {
 }
 
 // src/researched-titles.ts
-var researchedTitles = [...researched_titles_ko_default.entries, ...edited_readings_ko_default.entries.filter((e) => !researched_titles_ko_default.entries.some((p) => p.songId === e.songId))];
-if (new Set(researchedTitles.map((e) => e.number)).size !== researchedTitles.length || new Set(researchedTitles.map((e) => e.songId)).size !== researchedTitles.length) throw Error("Duplicate researched song identity");
+var researchedTitles = [
+  ...researched_titles_ko_default.entries,
+  ...edited_readings_ko_default.entries.filter(
+    (e) => !researched_titles_ko_default.entries.some((p) => p.songId === e.songId)
+  )
+];
+if (new Set(researchedTitles.map((e) => e.number)).size !== researchedTitles.length || new Set(researchedTitles.map((e) => e.songId)).size !== researchedTitles.length)
+  throw Error("Duplicate researched song identity");
 var discoveryResearchedTitles = discovery_researched_titles_ko_default.entries;
 var allTitles = [...researchedTitles, ...discoveryResearchedTitles];
-if (new Set(allTitles.map((e) => e.number)).size !== allTitles.length) throw Error("Duplicate discovery/base title record");
+if (new Set(allTitles.map((e) => e.number)).size !== allTitles.length)
+  throw Error("Duplicate discovery/base title record");
 var byNumber = new Map(allTitles.map((entry) => [entry.number, entry]));
 var identityTitle = (text) => normalize(titleWithoutTieIn(text));
 function researchedTitle(song) {
@@ -97367,11 +97452,19 @@ function applyResearchedTitle(song) {
   return applyResearchedEntry(song, entry);
 }
 function applyResearchedEntry(song, entry) {
-  if (entry.number !== song.registrations.tj.number || entry.songId !== song.id || identityTitle(entry.titleOriginal) !== identityTitle(song.titleOriginal) || normalize(entry.artistOriginal) !== normalize(song.artistOriginal)) return song;
+  if (entry.number !== song.registrations.tj.number || entry.songId !== song.id || identityTitle(entry.titleOriginal) !== identityTitle(song.titleOriginal) || normalize(entry.artistOriginal) !== normalize(song.artistOriginal))
+    return song;
   const aliases = [...song.aliases];
   const add = (text, reviewed = true, generator = "legacy-reading-preserved") => {
-    const existing = aliases.findIndex((a) => a.field === "title" && normalize(a.text) === normalize(text));
-    const alias = reviewed ? { text, field: "title", kind: "reviewed", reviewer: entry.basis === "edited-reading" ? "\uC6D0\uC81C\xB7\uC77D\uAE30 \uADFC\uAC70 \uB300\uC870 \uD6C4 \uB3C5\uC74C \uD3B8\uC9D1" : "\uCD9C\uCC98 \uB300\uC870 \xB7 " + entry.sources.map((s) => s.checkedOn).sort().at(-1) } : { text, field: "title", kind: "generated", generator };
+    const existing = aliases.findIndex(
+      (a) => a.field === "title" && normalize(a.text) === normalize(text)
+    );
+    const alias = reviewed ? {
+      text,
+      field: "title",
+      kind: "reviewed",
+      reviewer: entry.basis === "edited-reading" ? "\uC6D0\uC81C\xB7\uC77D\uAE30 \uADFC\uAC70 \uB300\uC870 \uD6C4 \uB3C5\uC74C \uD3B8\uC9D1" : "\uCD9C\uCC98 \uB300\uC870 \xB7 " + entry.sources.map((s) => s.checkedOn).sort().at(-1)
+    } : { text, field: "title", kind: "generated", generator };
     if (existing >= 0) {
       if (reviewed && aliases[existing].kind === "generated") aliases[existing] = alias;
       return;
@@ -97379,52 +97472,148 @@ function applyResearchedEntry(song, entry) {
     aliases.push(alias);
   };
   for (const text of [entry.displayTitle, ...entry.aliases]) add(text);
-  const preferredIndex = aliases.findIndex((a) => a.field === "title" && normalize(a.text) === normalize(entry.displayTitle));
+  const preferredIndex = aliases.findIndex(
+    (a) => a.field === "title" && normalize(a.text) === normalize(entry.displayTitle)
+  );
   if (preferredIndex > 0) aliases.unshift(...aliases.splice(preferredIndex, 1));
-  if (song.titleKo !== entry.displayTitle) add(song.titleKo, song.localization?.title === "reviewed" || song.localization?.title === "official-reading");
+  if (song.titleKo !== entry.displayTitle)
+    add(
+      song.titleKo,
+      song.localization?.title === "reviewed" || song.localization?.title === "official-reading"
+    );
   if (song.titleMeaningKo) add(song.titleMeaningKo.text, false, "legacy-literal-preserved");
-  if (entry.artistKo && !aliases.some((a) => a.field === "artist" && normalize(a.text) === normalize(entry.artistKo))) aliases.push({ text: entry.artistKo, field: "artist", kind: "reviewed", reviewer: "\uCD9C\uCC98 \uB300\uC870 \xB7 researched-titles-2026-10-26" });
+  if (entry.artistKo && !aliases.some((a) => a.field === "artist" && normalize(a.text) === normalize(entry.artistKo)))
+    aliases.push({
+      text: entry.artistKo,
+      field: "artist",
+      kind: "reviewed",
+      reviewer: "\uCD9C\uCC98 \uB300\uC870 \xB7 researched-titles-2026-10-26"
+    });
   const artistKo = entry.artistKo && (entry.artistKoOverride || song.localization?.artist !== "reviewed") ? entry.artistKo : song.artistKo;
-  if (artistKo !== song.artistKo && !aliases.some((a) => a.field === "artist" && normalize(a.text) === normalize(song.artistKo))) aliases.push(song.localization?.artist === "official-reading" ? { text: song.artistKo, field: "artist", kind: "reviewed", reviewer: "\uAE30\uC874 \uACF5\uC2DD \uB3C5\uC74C \uBCF4\uC874" } : { text: song.artistKo, field: "artist", kind: "generated", generator: "legacy-artist-reading-preserved" });
+  if (artistKo !== song.artistKo && !aliases.some((a) => a.field === "artist" && normalize(a.text) === normalize(song.artistKo)))
+    aliases.push(
+      song.localization?.artist === "official-reading" ? {
+        text: song.artistKo,
+        field: "artist",
+        kind: "reviewed",
+        reviewer: "\uAE30\uC874 \uACF5\uC2DD \uB3C5\uC74C \uBCF4\uC874"
+      } : {
+        text: song.artistKo,
+        field: "artist",
+        kind: "generated",
+        generator: "legacy-artist-reading-preserved"
+      }
+    );
   const { titleMeaningKo: retiredLiteral, ...rest } = song;
-  return { ...rest, titleKo: entry.displayTitle, artistKo, aliases, localization: { ...song.localization, title: "reviewed", artist: entry.artistKo ? "reviewed" : song.localization?.artist ?? "pending" } };
+  return {
+    ...rest,
+    titleKo: entry.displayTitle,
+    artistKo,
+    aliases,
+    localization: {
+      ...song.localization,
+      title: "reviewed",
+      artist: entry.artistKo ? "reviewed" : song.localization?.artist ?? "pending"
+    }
+  };
 }
 
 // src/title-policy.ts
 var approvedReadings = { "tj-68402": "\uD558\uB8E8\uC9C0\uC628", "tj-68359": "\uC559\uCF54\uB974" };
 function confirmedTitleReading(song) {
-  if (approvedReadings[song.id] && ["\u30CF\u30EB\u30B8\u30AA\u30F3", "\u30A2\u30F3\u30B3\u30FC\u30EB"].includes(song.titleOriginal) && song.artistOriginal === "YOASOBI") return approvedReadings[song.id];
-  return song.aliases.find((a) => a.field === "title" && a.kind === "reviewed" && a.sourceUrl && a.sourcePage && /pronunciation/i.test(a.reviewer ?? "") && /[가-힣]/.test(a.text) && !containsJapanese(a.text))?.text ?? null;
+  if (approvedReadings[song.id] && ["\u30CF\u30EB\u30B8\u30AA\u30F3", "\u30A2\u30F3\u30B3\u30FC\u30EB"].includes(song.titleOriginal) && song.artistOriginal === "YOASOBI")
+    return approvedReadings[song.id];
+  return song.aliases.find(
+    (a) => a.field === "title" && a.kind === "reviewed" && a.sourceUrl && a.sourcePage && /pronunciation/i.test(a.reviewer ?? "") && /[가-힣]/.test(a.text) && !containsJapanese(a.text)
+  )?.text ?? null;
 }
 function applyTitlePolicy(input) {
   const song = applyResearchedTitle(input), researched = researchedTitle(song);
   const { titleMeaningKo: unverifiedMeaning, ...rest } = song;
-  const aliases = song.aliases.filter((a) => !(a.kind === "generated" && /literal|meaning/i.test(a.generator ?? "")) && !/(?:그대로\s*출력|출력\s*[:：]|번역하지\s*마)/.test(a.text));
+  const aliases = song.aliases.filter(
+    (a) => !(a.kind === "generated" && /literal|meaning/i.test(a.generator ?? "")) && !/(?:그대로\s*출력|출력\s*[:：]|번역하지\s*마)/.test(a.text)
+  );
   if (researched) return { ...rest, aliases };
   const original = titleWithoutTieIn(song.titleOriginal), reading = confirmedTitleReading(song);
   const titleKo = !containsJapanese(original) ? original : reading ?? original;
   if (titleKo !== song.titleKo && /[가-힣]/.test(song.titleKo) && !aliases.some((a) => a.field === "title" && normalize(a.text) === normalize(song.titleKo))) {
     const previouslyReviewed = song.localization?.title === "reviewed" || song.localization?.title === "official-reading";
-    aliases.push(previouslyReviewed ? { text: song.titleKo, field: "title", kind: "reviewed", reviewer: "\uAE30\uC874 \uD3B8\uC9D1/\uACF5\uC2DD \uB3C5\uC74C \uAC80\uC0C9 \uD45C\uAE30 \uBCF4\uC874" } : { text: song.titleKo, field: "title", kind: "generated", generator: "legacy-title-reading-preserved" });
+    aliases.push(
+      previouslyReviewed ? {
+        text: song.titleKo,
+        field: "title",
+        kind: "reviewed",
+        reviewer: "\uAE30\uC874 \uD3B8\uC9D1/\uACF5\uC2DD \uB3C5\uC74C \uAC80\uC0C9 \uD45C\uAE30 \uBCF4\uC874"
+      } : {
+        text: song.titleKo,
+        field: "title",
+        kind: "generated",
+        generator: "legacy-title-reading-preserved"
+      }
+    );
   }
   const artistKo = song.localization?.artist === "reviewed" || song.localization?.artist === "official-reading" ? song.artistKo : song.artistOriginal;
-  if (artistKo !== song.artistKo && !aliases.some((a) => a.field === "artist" && normalize(a.text) === normalize(song.artistKo))) aliases.push({ text: song.artistKo, field: "artist", kind: "generated", generator: "legacy-artist-reading-preserved" });
-  return { ...rest, titleKo, artistKo, aliases, localization: { title: reading ? approvedReadings[song.id] ? "reviewed" : "official-reading" : "pending", artist: song.localization?.artist === "reviewed" || song.localization?.artist === "official-reading" ? song.localization.artist : "pending" } };
+  if (artistKo !== song.artistKo && !aliases.some((a) => a.field === "artist" && normalize(a.text) === normalize(song.artistKo)))
+    aliases.push({
+      text: song.artistKo,
+      field: "artist",
+      kind: "generated",
+      generator: "legacy-artist-reading-preserved"
+    });
+  return {
+    ...rest,
+    titleKo,
+    artistKo,
+    aliases,
+    localization: {
+      title: reading ? approvedReadings[song.id] ? "reviewed" : "official-reading" : "pending",
+      artist: song.localization?.artist === "reviewed" || song.localization?.artist === "official-reading" ? song.localization.artist : "pending"
+    }
+  };
 }
 
 // src/discovery.ts
 var stamp = z2.string().datetime();
 var date = z2.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-var official = z2.string().url().refine((value) => new URL(value).origin === "https://www.tjmedia.com");
+var official = z2.string().max(DATA_LIMITS.urlLength).url().refine((value) => {
+  try {
+    const url = new URL(value);
+    return !url.username && !url.password && url.origin === "https://www.tjmedia.com";
+  } catch {
+    return false;
+  }
+});
 var discoverySchema = z2.object({
   schemaVersion: z2.literal(1),
   updatedAt: stamp,
   lastAttemptAt: stamp,
-  archive: z2.array(tjSongSchema).default([]),
-  schedule: z2.object({ timezone: z2.literal("Asia/Seoul"), hours: z2.array(z2.number().int().min(0).max(23)) }).strict(),
-  monthly: z2.object({ month: z2.string().regex(/^\d{4}-\d{2}$/), checkedAt: stamp, sourceUrl: official, totalFetched: z2.number().int().nonnegative(), unclassifiedCount: z2.number().int().nonnegative(), entries: z2.array(z2.object({ song: tjSongSchema, addedOn: date }).strict()) }).strict().nullable(),
-  top100: z2.object({ startDate: date, endDate: date, checkedAt: stamp, sourceUrl: official, entries: z2.array(z2.object({ rank: z2.number().int().min(1).max(100), song: tjSongSchema }).strict()).length(100) }).strict().nullable(),
-  errors: z2.array(z2.object({ part: z2.enum(["monthly", "top100", "refresh"]), at: stamp, message: z2.string() }).strict())
+  archive: z2.array(tjSongSchema).max(DATA_LIMITS.songs).default([]),
+  schedule: z2.object({
+    timezone: z2.literal("Asia/Seoul"),
+    hours: z2.array(z2.number().int().min(0).max(23)).min(1).max(24)
+  }).strict(),
+  monthly: z2.object({
+    month: z2.string().regex(/^\d{4}-\d{2}$/),
+    checkedAt: stamp,
+    sourceUrl: official,
+    totalFetched: z2.number().int().nonnegative(),
+    unclassifiedCount: z2.number().int().nonnegative(),
+    entries: z2.array(z2.object({ song: tjSongSchema, addedOn: date }).strict()).max(DATA_LIMITS.monthlySongs)
+  }).strict().nullable(),
+  top100: z2.object({
+    startDate: date,
+    endDate: date,
+    checkedAt: stamp,
+    sourceUrl: official,
+    entries: z2.array(z2.object({ rank: z2.number().int().min(1).max(100), song: tjSongSchema }).strict()).length(100)
+  }).strict().nullable(),
+  errors: z2.array(
+    z2.object({
+      part: z2.enum(["monthly", "top100", "refresh"]),
+      at: stamp,
+      message: z2.string().max(DATA_LIMITS.textLength)
+    }).strict()
+  ).max(100)
 }).strict().superRefine((feed2, ctx) => {
   const issue = (message) => ctx.addIssue({ code: "custom", message });
   const monthlyIds = /* @__PURE__ */ new Set();
@@ -97441,19 +97630,37 @@ var discoverySchema = z2.object({
   }
   if (feed2.top100 && feed2.top100.startDate > feed2.top100.endDate) issue("Invalid chart period");
   const numbers = /* @__PURE__ */ new Map(), ids = /* @__PURE__ */ new Map();
-  for (const song of [...feed2.archive, ...feed2.monthly?.entries.map((e) => e.song) ?? [], ...feed2.top100?.entries.map((e) => e.song) ?? []]) {
+  for (const song of [
+    ...feed2.archive,
+    ...feed2.monthly?.entries.map((e) => e.song) ?? [],
+    ...feed2.top100?.entries.map((e) => e.song) ?? []
+  ]) {
     const number = song.registrations.tj.number;
     if (song.registrations.tj.status !== "registered") issue("Unverified discovery number");
-    if (numbers.has(number) && numbers.get(number) !== song.id || ids.has(song.id) && ids.get(song.id) !== number) issue("Discovery identity conflict");
+    if (numbers.has(number) && numbers.get(number) !== song.id || ids.has(song.id) && ids.get(song.id) !== number)
+      issue("Discovery identity conflict");
     numbers.set(number, song.id);
     ids.set(song.id, number);
   }
 });
 function discoverySongs(feed2) {
-  return [...new Map([...feed2?.archive ?? [], ...feed2?.monthly?.entries.map((e) => e.song) ?? [], ...feed2?.top100?.entries.map((e) => e.song) ?? []].map((song) => [song.id, song])).values()];
+  return [
+    ...new Map(
+      [
+        ...feed2?.archive ?? [],
+        ...feed2?.monthly?.entries.map((e) => e.song) ?? [],
+        ...feed2?.top100?.entries.map((e) => e.song) ?? []
+      ].map((song) => [song.id, song])
+    ).values()
+  ];
 }
 function koreanDate(now = /* @__PURE__ */ new Date()) {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(now);
 }
 
 // src/discovery-schedule.ts
@@ -97521,15 +97728,22 @@ function decodeTjPublicResponse(text) {
   } catch {
     throw Error("Expected official JSON, received invalid data or authentication page");
   }
-  const code = String(value?.resultCode ?? "missing"), safeCode = /^[a-zA-Z0-9_-]{1,20}$/.test(code) ? code : "invalid";
-  if (code !== "99") throw Error(`TJ response rejected (resultCode=${safeCode}); no retry or access workaround`);
-  const data = value.resultData, count = data?.itemsTotalCount;
-  if (count === void 0 || count === null || count === "" || !/^\d+$/.test(String(count))) throw Error("TJ response missing a valid total count");
+  const object = (input) => input !== null && typeof input === "object" && !Array.isArray(input);
+  if (!object(value)) throw Error("Expected official JSON object");
+  const code = String(value.resultCode ?? "missing"), safeCode = /^[a-zA-Z0-9_-]{1,20}$/.test(code) ? code : "invalid";
+  if (code !== "99")
+    throw Error(`TJ response rejected (resultCode=${safeCode}); no retry or access workaround`);
+  const data = value.resultData;
+  if (!object(data)) throw Error("TJ response missing a valid total count");
+  const count = data.itemsTotalCount;
+  if (count === void 0 || count === null || count === "" || !/^\d+$/.test(String(count)))
+    throw Error("TJ response missing a valid total count");
   if (!Array.isArray(data?.items)) {
     if (Number(count) === 0 && (data?.items === void 0 || data?.items === null)) return [];
     throw Error(`TJ response list missing (resultCode=99, total=${Number(count)})`);
   }
   if (Number(count) !== data.items.length) throw Error("TJ response is incomplete");
+  if (!data.items.every(object)) throw Error("TJ response contains invalid metadata rows");
   return data.items;
 }
 function latestCompletedChartPeriod(day) {
@@ -97540,12 +97754,49 @@ function latestCompletedChartPeriod(day) {
 }
 async function readAvailableChart(client, day) {
   const current = { startDate: day.slice(0, 7) + "-01", endDate: day };
-  const read = (period) => client.json("/legacy/api/topAndHot100", { chartType: "TOP", strType: "3", searchStartDate: period.startDate, searchEndDate: period.endDate });
+  const read = (period) => client.json("/legacy/api/topAndHot100", {
+    chartType: "TOP",
+    strType: "3",
+    searchStartDate: period.startDate,
+    searchEndDate: period.endDate
+  });
   const items = await read(current);
   if (items.length) return { ...current, items };
   const completed = latestCompletedChartPeriod(day), fallback = await read(completed);
-  if (!fallback.length) throw Error("Official TOP100 not yet available for current or completed period; preserve last verified chart");
+  if (!fallback.length)
+    throw Error(
+      "Official TOP100 not yet available for current or completed period; preserve last verified chart"
+    );
   return { ...completed, items: fallback };
+}
+
+// src/http.ts
+async function readBoundedText(response, maxBytes) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw new Error("Invalid response limit");
+  const declaredBytes = Number(response.headers.get("content-length"));
+  if (declaredBytes > maxBytes) {
+    await response.body?.cancel();
+    throw new Error("Response exceeds byte limit");
+  }
+  if (!response.body) throw new Error("Empty response body");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const parts = [];
+  let bytes = 0;
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      bytes += chunk.value.byteLength;
+      if (bytes > maxBytes) throw new Error("Response exceeds byte limit");
+      parts.push(decoder.decode(chunk.value, { stream: true }));
+    }
+    parts.push(decoder.decode());
+    return parts.join("");
+  } finally {
+    await reader.cancel().catch(() => void 0);
+    reader.releaseLock();
+  }
 }
 
 // scripts/tj-public-client.ts
@@ -97567,22 +97818,33 @@ var TJPublicClient = class {
   robot = null;
   async init() {
     const state = JSON.parse(await fs.readFile(this.statePath, "utf8").catch(() => "{}"));
-    if (state.blocked) throw Error("TJ access/rate-limit block recorded; inspect request-state.json before resuming");
+    if (state.blocked)
+      throw Error(
+        "TJ access/rate-limit block recorded; inspect request-state.json before resuming"
+      );
     this.lastAt = state.lastAt ?? 0;
     const text = await this.request("/robots.txt");
     this.robot = robotsParser(base + "/robots.txt", text);
-    if ((this.robot.getCrawlDelay(agent) ?? 0) > 3) throw Error("robots Crawl-delay exceeds configured interval");
+    if ((this.robot.getCrawlDelay(agent) ?? 0) > 3)
+      throw Error("robots Crawl-delay exceeds configured interval");
     return text;
   }
   async request(path5, fields) {
     if (this.blocked) throw Error("TJ access blocked earlier in this run; no further requests");
     if (!path5.startsWith("/") || path5.startsWith("//")) throw Error("Official TJ path required");
-    if (this.robot && this.robot.isAllowed(base + path5, agent) !== true) throw Error("robots path not allowed");
-    await new Promise((resolve) => setTimeout(resolve, Math.max(0, 3e3 - (Date.now() - this.lastAt))));
+    if (this.robot && this.robot.isAllowed(base + path5, agent) !== true)
+      throw Error("robots path not allowed");
+    await new Promise(
+      (resolve) => setTimeout(resolve, Math.max(0, 3e3 - (Date.now() - this.lastAt)))
+    );
     this.lastAt = Date.now();
     await fs.writeFile(this.statePath, JSON.stringify({ lastAt: this.lastAt, blocked: false }));
-    const headers = { "User-Agent": agent, "Accept": fields ? "application/json" : "text/html" };
-    if (this.cookies.size) headers.Cookie = [...this.cookies].map(([key, value]) => `${key}=${value}`).join("; ");
+    const headers = {
+      "User-Agent": agent,
+      Accept: fields ? "application/json" : "text/html"
+    };
+    if (this.cookies.size)
+      headers.Cookie = [...this.cookies].map(([key, value]) => `${key}=${value}`).join("; ");
     if (fields) {
       const csrf = this.cookies.get("CSRF_TOKEN");
       if (!csrf) throw Error("Anonymous CSRF cookie missing; no bypass");
@@ -97592,13 +97854,30 @@ var TJPublicClient = class {
     }
     let response;
     for (let attempt = 0; attempt < 2; attempt++) {
-      if (++this.requests > this.maxRequests) throw Error("Per-run request budget reached; keep last good snapshot");
+      if (++this.requests > this.maxRequests)
+        throw Error("Per-run request budget reached; keep last good snapshot");
       this.lastAt = Date.now();
       await fs.writeFile(this.statePath, JSON.stringify({ lastAt: this.lastAt, blocked: false }));
-      response = await this.fetcher(base + path5, { method: fields ? "POST" : "GET", headers, body: fields ? new URLSearchParams(fields) : void 0, redirect: "manual", signal: AbortSignal.timeout(3e4) });
+      response = await this.fetcher(base + path5, {
+        method: fields ? "POST" : "GET",
+        headers,
+        body: fields ? new URLSearchParams(fields) : void 0,
+        redirect: "manual",
+        signal: AbortSignal.timeout(3e4)
+      });
       if ([401, 403, 429].includes(response.status)) {
         this.blocked = true;
-        await fs.writeFile(this.statePath, JSON.stringify({ lastAt: this.lastAt, blocked: { status: response.status, retryAfter: response.headers.get("retry-after"), path: path5 } }));
+        await fs.writeFile(
+          this.statePath,
+          JSON.stringify({
+            lastAt: this.lastAt,
+            blocked: {
+              status: response.status,
+              retryAfter: response.headers.get("retry-after"),
+              path: path5
+            }
+          })
+        );
         throw Error(`TJ HTTP ${response.status}; stopped without retry or access workaround`);
       }
       if (response.status >= 500 && attempt === 0) {
@@ -97613,7 +97892,7 @@ var TJPublicClient = class {
       const pair2 = cookie.split(";")[0], i = pair2.indexOf("=");
       if (i > 0) this.cookies.set(pair2.slice(0, i), pair2.slice(i + 1));
     }
-    return response.text();
+    return readBoundedText(response, DATA_LIMITS.providerBytes);
   }
   async json(path5, fields) {
     return decodeTjPublicResponse(await this.request(path5, fields));
@@ -97625,8 +97904,10 @@ var TJPublicClient = class {
 function parseJapaneseSearch(html, query, page) {
   const $ = load(html), selected = (id) => $(id + " option[selected]").last().attr("value");
   $("script,style").remove();
-  if (/access denied|captcha|로봇이 아닙니다/i.test($("body").text())) throw Error("Access challenge; stop");
-  if (selected("#nationType") !== "JPN" || selected("#strType") !== "16" || $("#searchTxt").val() !== query) throw Error("JPN search conditions changed");
+  if (/access denied|captcha|로봇이 아닙니다/i.test($("body").text()))
+    throw Error("Access challenge; stop");
+  if (selected("#nationType") !== "JPN" || selected("#strType") !== "16" || $("#searchTxt").val() !== query)
+    throw Error("JPN search conditions changed");
   const count = $(".mo-pagenation-wrap .page-num").text().replace(/\s/g, "");
   const match = count.match(/^(\d+)\/(\d+)$/);
   const rows2 = [];
@@ -97636,11 +97917,13 @@ function parseJapaneseSearch(html, query, page) {
     if (/^\d+$/.test(number) && title && artist) rows2.push({ number, title, artist });
   });
   if (!match) {
-    if (rows2.length === 0 && /검색 결과.*없|검색된.*없/.test($("body").text())) return { rows: rows2, totalPages: 1 };
+    if (rows2.length === 0 && /검색 결과.*없|검색된.*없/.test($("body").text()))
+      return { rows: rows2, totalPages: 1 };
     throw Error("JPN pagination missing");
   }
   const totalPages = Number(match[2]);
-  if (Number(match[1]) !== page || totalPages < page || totalPages > 20 || rows2.some((row) => !row.number.includes(query)) || rows2.length > 100 || page < totalPages && rows2.length !== 100) throw Error("JPN page incomplete or inconsistent");
+  if (Number(match[1]) !== page || totalPages < page || totalPages > 20 || rows2.some((row) => !row.number.includes(query)) || rows2.length > 100 || page < totalPages && rows2.length !== 100)
+    throw Error("JPN page incomplete or inconsistent");
   return { rows: rows2, totalPages };
 }
 
@@ -100778,9 +101061,15 @@ import crypto from "node:crypto";
 import { load as load2 } from "cheerio";
 import robotsParser2 from "robots-parser";
 var researchSites = {
-  virtualtokyo: { origin: "https://virtualtokyo.tistory.com", publisher: "\uBC84\uCD94\uC5BC\uB3C4\uCFC4 / \uC54C\uC544\uC57C \uB3C8\uBC88\uB2E4 !!" },
+  virtualtokyo: {
+    origin: "https://virtualtokyo.tistory.com",
+    publisher: "\uBC84\uCD94\uC5BC\uB3C4\uCFC4 / \uC54C\uC544\uC57C \uB3C8\uBC88\uB2E4 !!"
+  },
   hsjin85: { origin: "https://hsjin85.tistory.com", publisher: "\uB808\uC54C61" },
-  citymousejpop: { origin: "https://citymousejpop.tistory.com", publisher: "\uBC88\uC5ED\uD558\uB294\uB3C4\uC2DC\uC950 \xB7 \uB3C4\uC2DC\uC950\uC758 \uBC88\uC5ED\uACF5\uBC29" },
+  citymousejpop: {
+    origin: "https://citymousejpop.tistory.com",
+    publisher: "\uBC88\uC5ED\uD558\uB294\uB3C4\uC2DC\uC950 \xB7 \uB3C4\uC2DC\uC950\uC758 \uBC88\uC5ED\uACF5\uBC29"
+  },
   parallel: { origin: "https://parallel-jpop.tistory.com", publisher: "JPOP \uAC00\uC0AC \uBC88\uC5ED \xB7 \uD3C9\uD589" },
   bomuljima: { origin: "https://bomuljima.tistory.com", publisher: "All That J-Pop" },
   musiclyrics: { origin: "https://music-lyrics.tistory.com", publisher: "JPOP \uAC19\uC774 \uBD80\uB974\uAE30" },
@@ -100801,17 +101090,30 @@ async function createSourceReader(site) {
     if (u.origin !== site.origin || u.protocol !== "https:") throw Error("Origin not allowed");
     if (requests >= 360) throw Error("Per-run bound reached");
     if (rules && rules.isAllowed(u.href, agent2) !== true) throw Error("Robots disallows " + u.href);
-    await new Promise((r) => setTimeout(r, Math.max(0, Math.max(1500, (rules?.getCrawlDelay(agent2) ?? 0) * 1e3) - (Date.now() - (state.lastRequestAt ?? 0)))));
+    await new Promise(
+      (r) => setTimeout(
+        r,
+        Math.max(
+          0,
+          Math.max(1500, (rules?.getCrawlDelay(agent2) ?? 0) * 1e3) - (Date.now() - (state.lastRequestAt ?? 0))
+        )
+      )
+    );
     state.lastRequestAt = Date.now();
     state.requests++;
     requests++;
     await save();
-    const response = await fetch(u.href, { headers: { "User-Agent": agent2 }, redirect: "manual", signal: AbortSignal.timeout(3e4) });
+    const response = await fetch(u.href, {
+      headers: { "User-Agent": agent2 },
+      redirect: "manual",
+      signal: AbortSignal.timeout(3e4)
+    });
     if ([401, 403, 429].includes(response.status)) {
       state.blocked = { url: u.href, status: response.status, at: (/* @__PURE__ */ new Date()).toISOString() };
       await save();
     }
-    if (!response.ok) throw Error("HTTP " + response.status + " " + u.href + "; no retries/workaround");
+    if (!response.ok)
+      throw Error("HTTP " + response.status + " " + u.href + "; no retries/workaround");
     const html = await response.text();
     state.lastSuccessAt = (/* @__PURE__ */ new Date()).toISOString();
     await save();
@@ -100829,23 +101131,28 @@ function listingHeadings(html, origin) {
       u.pathname = u.pathname.replace(/^\/m(?=\/(?:\d+|entry\/))/, "");
       if (u.origin !== origin || !/^\/(?:\d+|entry\/[^/]+)$/.test(u.pathname)) return;
       const title = heading.replace(/\s+/g, " ").trim(), key = u.origin + u.pathname;
-      if (title && (!rows2.has(key) || rows2.get(key).heading.length < title.length)) rows2.set(key, { url: key, heading: title });
+      if (title && (!rows2.has(key) || rows2.get(key).heading.length < title.length))
+        rows2.set(key, { url: key, heading: title });
     } catch {
     }
   };
   for (const e of $('script[type="application/ld+json"]').toArray()) {
     try {
       const json = JSON.parse($(e).text());
-      if (json["@type"] === "BreadcrumbList") for (const item of json.itemListElement ?? []) add(item.item?.["@id"], item.item?.name ?? "");
+      if (json["@type"] === "BreadcrumbList")
+        for (const item of json.itemListElement ?? [])
+          add(item.item?.["@id"], item.item?.name ?? "");
     } catch {
     }
   }
   for (const e of $("a[href]").toArray()) {
     const a = $(e);
-    if (a.closest("#sidebar,#aside,.sidebar,.related-articles,.related-post,.recent-post").length) continue;
+    if (a.closest("#sidebar,#aside,.sidebar,.related-articles,.related-post,.recent-post").length)
+      continue;
     const title = a.find(".title,.title_post,.title-list,.list-title,.post-title,.tit_post,.tit_subject,h2,h3").first();
     if (title.length) add(a.attr("href"), title.text());
-    else if (a.closest("h2,h3,.post-title,.list-title,.title,.jb-index-title").length) add(a.attr("href"), a.text());
+    else if (a.closest("h2,h3,.post-title,.list-title,.title,.jb-index-title").length)
+      add(a.attr("href"), a.text());
   }
   return [...rows2.values()];
 }
@@ -100854,25 +101161,65 @@ async function main() {
   if (!site) throw Error("Unknown research site");
   const reader = await createSourceReader(site);
   if (mode === "mobile-probe") {
-    const html = await reader(site.origin + "/m/category/J-POP%ED%9E%88%EB%9D%BC%EA%B0%80%EB%82%98%EC%88%9C"), $ = load2(html);
-    console.log(JSON.stringify({ bytes: html.length, title: $("title").text(), body: $("body").text().slice(0, 300), scripts: $("script").toArray().map((e) => ({ id: $(e).attr("id"), type: $(e).attr("type"), src: $(e).attr("src"), preview: $(e).text().slice(0, 200) })).slice(0, 12), headings: listingHeadings(html, site.origin).slice(0, 3) }));
+    const html = await reader(
+      site.origin + "/m/category/J-POP%ED%9E%88%EB%9D%BC%EA%B0%80%EB%82%98%EC%88%9C"
+    ), $ = load2(html);
+    console.log(
+      JSON.stringify({
+        bytes: html.length,
+        title: $("title").text(),
+        body: $("body").text().slice(0, 300),
+        scripts: $("script").toArray().map((e) => ({
+          id: $(e).attr("id"),
+          type: $(e).attr("type"),
+          src: $(e).attr("src"),
+          preview: $(e).text().slice(0, 200)
+        })).slice(0, 12),
+        headings: listingHeadings(html, site.origin).slice(0, 3)
+      })
+    );
     return;
   }
   if (mode === "inspect") {
     const html = await reader(site.origin + "/"), $ = load2(html);
-    console.log(JSON.stringify($("a[href]").toArray().filter((e) => /^\/(?:\d+|entry\/)/.test($(e).attr("href") ?? "")).slice(0, 6).map((e) => ({ href: $(e).attr("href"), class: $(e).attr("class"), parent: $(e).parent().attr("class"), text: $(e).text().slice(0, 140), children: $(e).children().toArray().map((c) => ({ tag: c.name, class: $(c).attr("class") })) }))));
+    console.log(
+      JSON.stringify(
+        $("a[href]").toArray().filter((e) => /^\/(?:\d+|entry\/)/.test($(e).attr("href") ?? "")).slice(0, 6).map((e) => ({
+          href: $(e).attr("href"),
+          class: $(e).attr("class"),
+          parent: $(e).parent().attr("class"),
+          text: $(e).text().slice(0, 140),
+          children: $(e).children().toArray().map((c) => ({ tag: c.name, class: $(c).attr("class") }))
+        }))
+      )
+    );
     return;
   }
   if (mode === "probe") {
     const html = await reader(site.origin + "/"), $ = load2(html);
-    console.log(JSON.stringify({ site: key, title: $("title").text(), headings: listingHeadings(html, site.origin).slice(0, 5), categories: $('a[href*="/category/"]').toArray().map((e) => ({ url: new URL($(e).attr("href"), site.origin).href, title: $(e).text().trim() })).filter((x) => x.title).slice(0, 50), pages: [...html.matchAll(/page=(\d+)/g)].map((x) => x[1]).slice(-12) }));
+    console.log(
+      JSON.stringify({
+        site: key,
+        title: $("title").text(),
+        headings: listingHeadings(html, site.origin).slice(0, 5),
+        categories: $('a[href*="/category/"]').toArray().map((e) => ({
+          url: new URL($(e).attr("href"), site.origin).href,
+          title: $(e).text().trim()
+        })).filter((x) => x.title).slice(0, 50),
+        pages: [...html.matchAll(/page=(\d+)/g)].map((x) => x[1]).slice(-12)
+      })
+    );
     return;
   }
   if (mode !== "collect") throw Error("Expected probe or collect");
   const relative = process.argv[4] ?? "/", maxPages = Number(process.argv[5] ?? 50);
-  if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 1e3) throw Error("Invalid page bound");
+  if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 1e3)
+    throw Error("Invalid page bound");
   const rootUrl = new URL(relative, site.origin);
-  if (rootUrl.origin !== site.origin || !["/", "/category/", "/m/category/"].some((p) => p === "/" ? rootUrl.pathname === "/" : rootUrl.pathname.startsWith(p))) throw Error("Invalid listing path");
+  if (rootUrl.origin !== site.origin || !["/", "/category/", "/m/category/"].some(
+    (p) => p === "/" ? rootUrl.pathname === "/" : rootUrl.pathname.startsWith(p)
+  ))
+    throw Error("Invalid listing path");
   const file = path.join(root, key + ".headings.json"), previous = JSON.parse(await fs2.readFile(file, "utf8").catch(() => '{"entries":[]}'));
   const rows2 = new Map(previous.entries.map((e) => [e.url, e]));
   const resume = previous.rootUrl === rootUrl.href && !previous.completeListingTraversal;
@@ -100886,15 +101233,42 @@ async function main() {
     let fresh = 0;
     for (const row of entries) {
       if (!rows2.has(row.url)) fresh++;
-      rows2.set(row.url, { ...row, publisher: site.publisher, checkedAt: (/* @__PURE__ */ new Date()).toISOString(), headingSha256: crypto.createHash("sha256").update(row.heading).digest("hex"), listingUrl: url.href });
+      rows2.set(row.url, {
+        ...row,
+        publisher: site.publisher,
+        checkedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        headingSha256: crypto.createHash("sha256").update(row.heading).digest("hex"),
+        listingUrl: url.href
+      });
     }
     pages.push({ page, url: url.href, count: entries.length, fresh });
     complete = entries.length === 0;
-    const advertisedLastPage = Math.max(0, ...[...html.matchAll(/page=(\d+)/g)].map((m) => Number(m[1])));
-    await fs2.writeFile(file, JSON.stringify({ schemaVersion: 1, metadataOnly: true, site: key, publisher: site.publisher, rootUrl: rootUrl.href, advertisedLastPage, pages, completeListingTraversal: complete, entries: [...rows2.values()] }, null, 2) + "\n");
+    const advertisedLastPage = Math.max(
+      0,
+      ...[...html.matchAll(/page=(\d+)/g)].map((m) => Number(m[1]))
+    );
+    await fs2.writeFile(
+      file,
+      JSON.stringify(
+        {
+          schemaVersion: 1,
+          metadataOnly: true,
+          site: key,
+          publisher: site.publisher,
+          rootUrl: rootUrl.href,
+          advertisedLastPage,
+          pages,
+          completeListingTraversal: complete,
+          entries: [...rows2.values()]
+        },
+        null,
+        2
+      ) + "\n"
+    );
     console.log(JSON.stringify({ site: key, page, fresh, total: rows2.size, complete }));
     if (complete) break;
-    if (page > start && JSON.stringify(entries.map((e) => e.url)) === JSON.stringify(previous.pageUrls ?? [])) throw Error("Repeated listing page");
+    if (page > start && JSON.stringify(entries.map((e) => e.url)) === JSON.stringify(previous.pageUrls ?? []))
+      throw Error("Repeated listing page");
     previous.pageUrls = entries.map((e) => e.url);
   }
 }
@@ -100919,46 +101293,44 @@ var TitleSourceClient = class {
   count = 0;
   async request(site, url, robots = false) {
     const u = new URL(url);
-    if (u.origin !== site.origin || u.protocol !== "https:" || u.username || u.password) throw Error("Source origin rejected");
+    if (u.origin !== site.origin || u.protocol !== "https:" || u.username || u.password)
+      throw Error("Source origin rejected");
     const state = this.states[site.key] ??= {};
     if (state.blocked) throw Error("access-blocked:" + site.key + ":" + state.blocked.status);
-    const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date(this.now()));
+    const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(
+      new Date(this.now())
+    );
     if (state.day !== day) {
       state.day = day;
       state.count = 0;
     }
-    if (this.count >= title_research_sources_default.maxRequestsPerRun || (state.count ?? 0) >= title_research_sources_default.maxRequestsPerOriginPerDay) throw Error("source-budget-exhausted");
+    if (this.count >= title_research_sources_default.maxRequestsPerRun || (state.count ?? 0) >= title_research_sources_default.maxRequestsPerOriginPerDay)
+      throw Error("source-budget-exhausted");
     const rules = state.robots ? robotsParser3(site.origin + "/robots.txt", state.robots.text) : null;
-    if (!robots && (!rules || rules.isAllowed(u.href, title_research_sources_default.userAgent) !== true)) throw Error("robots-disallowed:" + site.key);
-    await this.wait(Math.max(0, Math.max(title_research_sources_default.minIntervalMs, (rules?.getCrawlDelay(title_research_sources_default.userAgent) ?? 0) * 1e3) - (this.now() - (state.lastAt ?? 0))));
+    if (!robots && (!rules || rules.isAllowed(u.href, title_research_sources_default.userAgent) !== true))
+      throw Error("robots-disallowed:" + site.key);
+    await this.wait(
+      Math.max(
+        0,
+        Math.max(title_research_sources_default.minIntervalMs, (rules?.getCrawlDelay(title_research_sources_default.userAgent) ?? 0) * 1e3) - (this.now() - (state.lastAt ?? 0))
+      )
+    );
     state.lastAt = this.now();
     state.count = (state.count ?? 0) + 1;
     this.count++;
     await this.save();
-    const response = await this.fetcher(url, { headers: { "User-Agent": title_research_sources_default.userAgent }, redirect: "manual", signal: AbortSignal.timeout(15e3) });
+    const response = await this.fetcher(url, {
+      headers: { "User-Agent": title_research_sources_default.userAgent },
+      redirect: "manual",
+      signal: AbortSignal.timeout(15e3)
+    });
     if ([401, 403, 429].includes(response.status)) {
       state.blocked = { status: response.status, url, at: new Date(this.now()).toISOString() };
       await this.save();
       throw Error("access-blocked:" + site.key + ":" + response.status);
     }
     if (!response.ok) throw Error("source-http-" + response.status + ":" + site.key);
-    const length = Number(response.headers.get("content-length"));
-    if (length > 2e6) throw Error("source-response-too-large");
-    if (!response.body) throw Error("empty-source-response");
-    const reader = response.body.getReader(), parts = [];
-    let bytes = 0;
-    try {
-      while (true) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        bytes += chunk.value.length;
-        if (bytes > 2e6) throw Error("source-response-too-large");
-        parts.push(chunk.value);
-      }
-    } finally {
-      await reader.cancel();
-    }
-    return Buffer.concat(parts).toString("utf8");
+    return readBoundedText(response, DATA_LIMITS.sourceBytes);
   }
   async get(site, url) {
     const state = this.states[site.key] ??= {};
@@ -100969,7 +101341,11 @@ var TitleSourceClient = class {
       await this.save();
     }
     const html = await this.request(site, url);
-    return { html, sha256: crypto2.createHash("sha256").update(html).digest("hex"), retrievedAt: new Date(this.now()).toISOString() };
+    return {
+      html,
+      sha256: crypto2.createHash("sha256").update(html).digest("hex"),
+      retrievedAt: new Date(this.now()).toISOString()
+    };
   }
 };
 
@@ -100980,7 +101356,8 @@ import { load as load3 } from "cheerio";
 var metadata = /^(?:가사|해석|번역|발음|독음|듣기|MV|PV|노래|공식|한국어)(?:[ /|,]+(?:가사|해석|번역|발음|독음|듣기|MV|PV|노래|공식|한국어))*$/i;
 function cleanPublishedTitle(value) {
   let text = value.normalize("NFKC").replace(/^[\s/「『“"']+|[\s」』”"']+$/g, "").trim();
-  if (/라는\s*노래|그대로\s*출력|출력\s*[:：]|번역하지\s*마|한국어\s*표기\s*없/.test(text)) return null;
+  if (/라는\s*노래|그대로\s*출력|출력\s*[:：]|번역하지\s*마|한국어\s*표기\s*없/.test(text))
+    return null;
   if (text.startsWith("(")) {
     let depth = 0, end = -1;
     for (let i = 0; i < text.length; i++) {
@@ -101001,9 +101378,13 @@ function cleanPublishedTitle(value) {
     if (text.startsWith(")")) return null;
     text = text.split(/\s*[/|]\s*/)[0].trim();
     text = text.replace(/\s*\((?:\d{6,}|가사|해석|번역|발음|독음|듣기|MV|PV)[^)]*\).*$/i, "").trim();
-    text = text.replace(/\s+(?:가사|해석|번역|발음|독음|듣기|MV|PV|뮤직비디오|라는 노래|콘셉트|비하인드|M\/V).*$/i, "").trim();
+    text = text.replace(
+      /\s+(?:가사|해석|번역|발음|독음|듣기|MV|PV|뮤직비디오|라는 노래|콘셉트|비하인드|M\/V).*$/i,
+      ""
+    ).trim();
   }
-  if (!/[가-힣]/.test(text) || /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Emoji_Presentation}]/u.test(text) || metadata.test(text) || text.length > 70 || /^(?:라는 노래|이 름|제 목|가 수)|(?:\[|\])/.test(text)) return null;
+  if (!/[가-힣]/.test(text) || /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Emoji_Presentation}]/u.test(text) || metadata.test(text) || text.length > 70 || /^(?:라는 노래|이 름|제 목|가 수)|(?:\[|\])/.test(text))
+    return null;
   return text;
 }
 
@@ -101363,9 +101744,57 @@ function parseSourceHeading(heading) {
     return m ? { artist: m[1].trim(), title: m[2].trim() } : null;
   };
   const original = split(text.slice(0, start)), korean = split(text.slice(start + 1, -1));
-  return original && korean && /[가-힣]/.test(korean.artist + korean.title) ? { artistOriginal: original.artist, titleOriginal: original.title, artistKo: korean.artist, titleKo: korean.title } : null;
+  return original && korean && /[가-힣]/.test(korean.artist + korean.title) ? {
+    artistOriginal: original.artist,
+    titleOriginal: original.title,
+    artistKo: korean.artist,
+    titleKo: korean.title
+  } : null;
 }
-var traditional = { "\u4F86": "\u6765", "\u60E1": "\u60AA", "\u771E": "\u771F", "\u96AA": "\u967A", "\u6DDA": "\u6D99", "\u570B": "\u56FD", "\u5B78": "\u5B66", "\u6200": "\u604B", "\u6703": "\u4F1A", "\u9AD4": "\u4F53", "\u8B8A": "\u5909", "\u6A02": "\u697D", "\u9115": "\u90F7", "\u5CFD": "\u5CE1", "\u9751": "\u9752", "\u9A5B": "\u99C5", "\u767C": "\u767A", "\u9189": "\u9154", "\u7028": "\u702C", "\u9ED1": "\u9ED2", "\u60E0": "\u6075", "\u6AFB": "\u685C", "\u5152": "\u5150", "\u87A2": "\u86CD", "\u6A23": "\u69D8", "\u8655": "\u51E6", "\u4E9E": "\u4E9C", "\u6FA4": "\u6CA2", "\u66FE": "\u66FD", "\u8B9A": "\u8CDB", "\u6FF1": "\u6D5C", "\u908A": "\u8FBA", "\u9F8D": "\u7ADC", "\u69AE": "\u6804", "\u6DF8": "\u6E05", "\u8277": "\u8276", "\u90DE": "\u90CE", "\u85B0": "\u85AB", "\u589E": "\u5897", "\u5F4C": "\u5F25", "\u9089": "\u8FBA", "\u9F4B": "\u658E" };
+var traditional = {
+  \u4F86: "\u6765",
+  \u60E1: "\u60AA",
+  \u771E: "\u771F",
+  \u96AA: "\u967A",
+  \u6DDA: "\u6D99",
+  \u570B: "\u56FD",
+  \u5B78: "\u5B66",
+  \u6200: "\u604B",
+  \u6703: "\u4F1A",
+  \u9AD4: "\u4F53",
+  \u8B8A: "\u5909",
+  \u6A02: "\u697D",
+  \u9115: "\u90F7",
+  \u5CFD: "\u5CE1",
+  \u9751: "\u9752",
+  \u9A5B: "\u99C5",
+  \u767C: "\u767A",
+  \u9189: "\u9154",
+  \u7028: "\u702C",
+  \u9ED1: "\u9ED2",
+  \u60E0: "\u6075",
+  \u6AFB: "\u685C",
+  \u5152: "\u5150",
+  \u87A2: "\u86CD",
+  \u6A23: "\u69D8",
+  \u8655: "\u51E6",
+  \u4E9E: "\u4E9C",
+  \u6FA4: "\u6CA2",
+  \u66FE: "\u66FD",
+  \u8B9A: "\u8CDB",
+  \u6FF1: "\u6D5C",
+  \u908A: "\u8FBA",
+  \u9F8D: "\u7ADC",
+  \u69AE: "\u6804",
+  \u6DF8: "\u6E05",
+  \u8277: "\u8276",
+  \u90DE: "\u90CE",
+  \u85B0: "\u85AB",
+  \u589E: "\u5897",
+  \u5F4C: "\u5F25",
+  \u9089: "\u8FBA",
+  \u9F4B: "\u658E"
+};
 var sourceGlyphIdentity = (text) => [...text.normalize("NFKC")].map((c) => japanese_glyph_variants_default.map[c] ?? traditional[c] ?? c).join("");
 var sourceIdentityTitle = (text) => normalize(sourceGlyphIdentity(titleWithoutTieIn(text)).replace(/[∼〜～~]/g, ""));
 function sourceMatchesSong(source2, song) {
@@ -101373,8 +101802,13 @@ function sourceMatchesSong(source2, song) {
 }
 async function main2() {
   const catalog = JSON.parse(await fs3.readFile("data/catalog.json", "utf8"));
-  const source2 = JSON.parse(await fs3.readFile("data/translation-work/jpop-source-headings.json", "utf8"));
-  const parsed = source2.entries.map((row) => ({ ...row, parsed: parseSourceHeading(row.heading) }));
+  const source2 = JSON.parse(
+    await fs3.readFile("data/translation-work/jpop-source-headings.json", "utf8")
+  );
+  const parsed = source2.entries.map((row) => ({
+    ...row,
+    parsed: parseSourceHeading(row.heading)
+  }));
   const proposals = [], unmatched = [], ambiguous = [];
   for (const row of parsed) {
     if (!row.parsed) {
@@ -101383,15 +101817,53 @@ async function main2() {
     }
     const matches = catalog.songs.filter((song2) => sourceMatchesSong(row.parsed, song2));
     if (matches.length !== 1) {
-      (matches.length ? ambiguous : unmatched).push({ ...row, reason: matches.length ? "multiple-identities" : "no-exact-title-artist", candidateIds: matches.map((song2) => song2.id) });
+      (matches.length ? ambiguous : unmatched).push({
+        ...row,
+        reason: matches.length ? "multiple-identities" : "no-exact-title-artist",
+        candidateIds: matches.map((song2) => song2.id)
+      });
       continue;
     }
     const song = matches[0];
-    proposals.push({ songId: song.id, number: song.registrations.tj.number, titleOriginal: song.titleOriginal, artistOriginal: song.artistOriginal, before: song.titleKo, oldMeaning: song.titleMeaningKo?.text, localization: song.localization?.title, ...row });
+    proposals.push({
+      songId: song.id,
+      number: song.registrations.tj.number,
+      titleOriginal: song.titleOriginal,
+      artistOriginal: song.artistOriginal,
+      before: song.titleKo,
+      oldMeaning: song.titleMeaningKo?.text,
+      localization: song.localization?.title,
+      ...row
+    });
   }
-  const report = { generatedAt: (/* @__PURE__ */ new Date()).toISOString(), catalogCount: catalog.songs.length, listingTraversalComplete: source2.completeListingTraversal, sourceHeadings: parsed.length, proposals, unmatched, ambiguous };
-  await fs3.writeFile("data/translation-work/title-source-proposals.json", JSON.stringify(report, null, 2) + "\n");
-  console.log(JSON.stringify({ sourceHeadings: parsed.length, matched: proposals.length, unmatched: unmatched.length, ambiguous: ambiguous.length, examples: proposals.slice(0, 8).map((p) => ({ before: p.before, meaning: p.oldMeaning, source: p.parsed.titleKo, original: p.titleOriginal, artist: p.artistOriginal })) }));
+  const report = {
+    generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    catalogCount: catalog.songs.length,
+    listingTraversalComplete: source2.completeListingTraversal,
+    sourceHeadings: parsed.length,
+    proposals,
+    unmatched,
+    ambiguous
+  };
+  await fs3.writeFile(
+    "data/translation-work/title-source-proposals.json",
+    JSON.stringify(report, null, 2) + "\n"
+  );
+  console.log(
+    JSON.stringify({
+      sourceHeadings: parsed.length,
+      matched: proposals.length,
+      unmatched: unmatched.length,
+      ambiguous: ambiguous.length,
+      examples: proposals.slice(0, 8).map((p) => ({
+        before: p.before,
+        meaning: p.oldMeaning,
+        source: p.parsed.titleKo,
+        original: p.titleOriginal,
+        artist: p.artistOriginal
+      }))
+    })
+  );
 }
 if (process.argv[1]?.endsWith("research-title-index.ts")) await main2();
 
@@ -101905,20 +102377,28 @@ function artistPair(value, quote = false) {
   const parts = lines(value), ko = parts.find((s) => /[가-힣]/.test(s)), original = parts.find((s) => !/[가-힣]/.test(s));
   return original ? { original, ko: ko ?? null } : null;
 }
-var artistIdentity = (value) => normalize(sourceGlyphIdentity(value).replace(/\bCV\s*[:.]?/gi, "").replace(/[（(]\s*Feat\.?[^）)]*[）)]/gi, "").replace(/^([A-Za-z0-9'’ .&~\-]+)\([\p{Script=Katakana}\p{Script=Hiragana}ー・\s]+\)$/u, "$1").replace(/(?<=[\p{Script=Katakana}])[-－](?=[\p{Script=Katakana}]|$)/gu, "\u30FC").replace(/[`'’×&,、ㆍ∼〜～~]/g, ""));
+var artistIdentity = (value) => normalize(
+  sourceGlyphIdentity(value).replace(/\bCV\s*[:.]?/gi, "").replace(/[（(]\s*Feat\.?[^）)]*[）)]/gi, "").replace(/^([A-Za-z0-9'’ .&~\-]+)\([\p{Script=Katakana}\p{Script=Hiragana}ー・\s]+\)$/u, "$1").replace(/(?<=[\p{Script=Katakana}])[-－](?=[\p{Script=Katakana}]|$)/gu, "\u30FC").replace(/[`'’×&,、ㆍ∼〜～~]/g, "")
+);
 function tableTitleMatch(song, sourceTitle, sourceArtist) {
   const artistAlternates = sourceArtist.split(/[｜|]/).map(artistIdentity);
   const aliasParts = song.artistOriginal.match(/^(.*?)\(([^()]*)\)$/);
   const joint = (value, splitTo = false) => value.normalize("NFKC").split(splitTo ? /[&,、×]|と/ : /[&,、×]/).map(artistIdentity).sort();
   const officialJoint = joint(song.artistOriginal), sourceJoint = joint(sourceArtist);
-  const jointMatch = (officialJoint.length > 1 || sourceJoint.length > 1) && [JSON.stringify(officialJoint), JSON.stringify(joint(song.artistOriginal, true))].some((v) => v === JSON.stringify(sourceJoint) || v === JSON.stringify(joint(sourceArtist, true)));
+  const jointMatch = (officialJoint.length > 1 || sourceJoint.length > 1) && [JSON.stringify(officialJoint), JSON.stringify(joint(song.artistOriginal, true))].some(
+    (v) => v === JSON.stringify(sourceJoint) || v === JSON.stringify(joint(sourceArtist, true))
+  );
   const artistMatch = artistAlternates.includes(artistIdentity(song.artistOriginal)) || artistAlternates.length > 1 && aliasParts && artistAlternates.includes(artistIdentity(aliasParts[1])) && artistAlternates.includes(artistIdentity(aliasParts[2])) || jointMatch;
   return sourceIdentityTitle(song.titleOriginal) === sourceIdentityTitle(sourceTitle) && !!artistMatch;
 }
 async function main3() {
-  const data = JSON.parse(await fs4.readFile("data/translation-work/jpop-table-metadata.json", "utf8"));
+  const data = JSON.parse(
+    await fs4.readFile("data/translation-work/jpop-table-metadata.json", "utf8")
+  );
   const catalog = JSON.parse(await fs4.readFile("data/catalog.json", "utf8"));
-  const byNumber2 = new Map(catalog.songs.map((s) => [s.registrations.tj.number, s]));
+  const byNumber2 = new Map(
+    catalog.songs.map((s) => [s.registrations.tj.number, s])
+  );
   const candidates = [], unmatched = [], missingKorean = [];
   for (const post of data.entries) {
     if (post.parserVersion !== 2) continue;
@@ -101929,9 +102409,24 @@ async function main3() {
       for (const number of row.tjIdentityHint.split(/\s*[,/]\s*/)) {
         const song = byNumber2.get(number);
         if (!song) continue;
-        const record = { number, songId: song.id, url: post.url, postHeading: post.heading, titleOriginal: original, titleKo: korean, artistOriginal: artist?.original, artistKo: artist?.ko, checkedAt: post.checkedAt };
+        const record = {
+          number,
+          songId: song.id,
+          url: post.url,
+          postHeading: post.heading,
+          titleOriginal: original,
+          titleKo: korean,
+          artistOriginal: artist?.original,
+          artistKo: artist?.ko,
+          checkedAt: post.checkedAt
+        };
         if (!artist || !tableTitleMatch(song, original, artist.original)) {
-          unmatched.push({ ...record, reason: !artist ? "missing-artist" : "title-or-artist-mismatch", officialTitle: song.titleOriginal, officialArtist: song.artistOriginal });
+          unmatched.push({
+            ...record,
+            reason: !artist ? "missing-artist" : "title-or-artist-mismatch",
+            officialTitle: song.titleOriginal,
+            officialArtist: song.artistOriginal
+          });
           continue;
         }
         if (!korean) {
@@ -101943,13 +102438,39 @@ async function main3() {
     }
   }
   const byId = /* @__PURE__ */ new Map();
-  for (const record of candidates) byId.set(record.songId, [...byId.get(record.songId) ?? [], record]);
+  for (const record of candidates)
+    byId.set(record.songId, [...byId.get(record.songId) ?? [], record]);
   const conflicts = [...byId].filter(([, rows2]) => new Set(rows2.map((row) => normalize(row.titleKo))).size > 1).map(([songId, rows2]) => ({ songId, rows: rows2 }));
   const conflictIds = new Set(conflicts.map((c) => c.songId));
   const matches = [...byId].filter(([id]) => !conflictIds.has(id)).map(([songId, rows2]) => ({ songId, rows: rows2 }));
-  const report = { generatedAt: (/* @__PURE__ */ new Date()).toISOString(), allPostsComplete: !!data.allPostsComplete, posts: data.entries.filter((p) => p.parserVersion === 2).length, totalPosts: data.listings.length, candidates: candidates.length, matchedSongs: matches.length, matches, conflicts, unmatched, missingKorean };
-  await fs4.writeFile("data/translation-work/jpop-table-proposals.json", JSON.stringify(report, null, 2) + "\n");
-  console.log(JSON.stringify({ posts: report.posts, totalPosts: report.totalPosts, allPostsComplete: report.allPostsComplete, matchedSongs: matches.length, conflicts: conflicts.length, unmatched: unmatched.length, missingKorean: missingKorean.length, sample: matches.slice(0, 5).map((m) => m.rows[0]) }));
+  const report = {
+    generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    allPostsComplete: !!data.allPostsComplete,
+    posts: data.entries.filter((p) => p.parserVersion === 2).length,
+    totalPosts: data.listings.length,
+    candidates: candidates.length,
+    matchedSongs: matches.length,
+    matches,
+    conflicts,
+    unmatched,
+    missingKorean
+  };
+  await fs4.writeFile(
+    "data/translation-work/jpop-table-proposals.json",
+    JSON.stringify(report, null, 2) + "\n"
+  );
+  console.log(
+    JSON.stringify({
+      posts: report.posts,
+      totalPosts: report.totalPosts,
+      allPostsComplete: report.allPostsComplete,
+      matchedSongs: matches.length,
+      conflicts: conflicts.length,
+      unmatched: unmatched.length,
+      missingKorean: missingKorean.length,
+      sample: matches.slice(0, 5).map((m) => m.rows[0])
+    })
+  );
 }
 if (process.argv[1]?.endsWith("research-jpop-tables.ts")) await main3();
 
@@ -101962,7 +102483,8 @@ function finalPair(value) {
   let depth = 0;
   for (let i = text.length - 1; i >= 0; i--) {
     if (/[）)]/.test(text[i])) depth++;
-    else if (/[（(]/.test(text[i]) && --depth === 0) return { outside: text.slice(0, i).trim(), inside: text.slice(i + 1, -1).trim() };
+    else if (/[（(]/.test(text[i]) && --depth === 0)
+      return { outside: text.slice(0, i).trim(), inside: text.slice(i + 1, -1).trim() };
   }
   return { outside: text, inside: null };
 }
@@ -101972,14 +102494,29 @@ function parseAdditionalHeading(site, raw) {
     let fields = heading.replace(/^\d+\s+/, "").split(/\s*\/\s*/);
     if (fields.length >= 2 && fields[0].search(/[가-힣]/) > 0 && fields[1].search(/[가-힣]/) > 0) {
       const t = fields[0].search(/[가-힣]/), a = fields[1].search(/[가-힣]/);
-      fields = [fields[0].slice(0, t).trim(), fields[0].slice(t).trim(), fields[1].slice(0, a).trim(), fields[1].slice(a).trim()];
+      fields = [
+        fields[0].slice(0, t).trim(),
+        fields[0].slice(t).trim(),
+        fields[1].slice(0, a).trim(),
+        fields[1].slice(a).trim()
+      ];
     }
-    if (fields.length < 4 || !japanese(fields[0]) || !hangul(fields[1]) || !hangul(fields[3])) return null;
+    if (fields.length < 4 || !japanese(fields[0]) || !hangul(fields[1]) || !hangul(fields[3]))
+      return null;
     const rawKo = fields[1], paren = rawKo.indexOf("("), reading = (paren >= 0 ? rawKo.slice(0, paren) : rawKo).trim();
     const annotation = paren >= 0 ? rawKo.slice(paren + 1).replace(/[()]/g, "").trim() : null;
-    const aliases = [reading, ...annotation && hangul(annotation) && !japanese(annotation) && annotation.length < 36 ? [annotation] : []];
+    const aliases = [
+      reading,
+      ...annotation && hangul(annotation) && !japanese(annotation) && annotation.length < 36 ? [annotation] : []
+    ];
     if (!hangul(reading) || japanese(reading)) return null;
-    return { titleOriginal: fields[0], titleKo: reading, aliases, artistOriginal: fields[2], artistKo: fields[3] };
+    return {
+      titleOriginal: fields[0],
+      titleKo: reading,
+      aliases,
+      artistOriginal: fields[2],
+      artistKo: fields[3]
+    };
   }
   if (site === "musiclyrics") {
     const p = parseSourceHeading(heading);
@@ -101994,7 +102531,13 @@ function parseAdditionalHeading(site, raw) {
     const variants = title.inside.split(/\s*[,，]\s*/).filter((v) => hangul(v) && !japanese(v));
     if (!variants.length) return null;
     const reverseArtist = artist.inside && japanese(artist.inside) && hangul(artist.outside);
-    return { titleOriginal: title.outside, titleKo: variants[0], aliases: variants, artistOriginal: reverseArtist ? artist.inside : artist.outside, artistKo: reverseArtist ? artist.outside : artist.inside && hangul(artist.inside) ? artist.inside : null };
+    return {
+      titleOriginal: title.outside,
+      titleKo: variants[0],
+      aliases: variants,
+      artistOriginal: reverseArtist ? artist.inside : artist.outside,
+      artistKo: reverseArtist ? artist.outside : artist.inside && hangul(artist.inside) ? artist.inside : null
+    };
   }
   if (site === "parallel") {
     const cleaned = heading.replace(/\s*가사\s*번역\s*\/\s*발음\s*$/, "").trim(), split = cleaned.indexOf(" - ");
@@ -102002,11 +102545,24 @@ function parseAdditionalHeading(site, raw) {
     const whole = finalPair(cleaned);
     if (whole.inside?.includes(" - ")) {
       const i = whole.inside.indexOf(" - "), k = whole.outside.indexOf(" - ");
-      if (k >= 0 && hangul(whole.outside.slice(k + 3))) return { titleOriginal: whole.inside.slice(i + 3), titleKo: whole.outside.slice(k + 3), aliases: [whole.outside.slice(k + 3)], artistOriginal: whole.inside.slice(0, i), artistKo: whole.outside.slice(0, k) };
+      if (k >= 0 && hangul(whole.outside.slice(k + 3)))
+        return {
+          titleOriginal: whole.inside.slice(i + 3),
+          titleKo: whole.outside.slice(k + 3),
+          aliases: [whole.outside.slice(k + 3)],
+          artistOriginal: whole.inside.slice(0, i),
+          artistKo: whole.outside.slice(0, k)
+        };
     }
     const artist = finalPair(cleaned.slice(0, split)), title = finalPair(cleaned.slice(split + 3));
     if (!title.inside || !japanese(title.inside) || !hangul(title.outside)) return null;
-    return { titleOriginal: title.inside, titleKo: title.outside, aliases: [title.outside], artistOriginal: artist.inside ?? artist.outside, artistKo: hangul(artist.outside) ? artist.outside : null };
+    return {
+      titleOriginal: title.inside,
+      titleKo: title.outside,
+      aliases: [title.outside],
+      artistOriginal: artist.inside ?? artist.outside,
+      artistKo: hangul(artist.outside) ? artist.outside : null
+    };
   }
   return null;
 }
@@ -102019,32 +102575,73 @@ async function main4() {
   }
   const bySong = /* @__PURE__ */ new Map(), unmatched = [];
   const sourceStats = [];
-  for (const site of ["virtualtokyo", "hsjin85", "citymousejpop", "parallel", "bomuljima", "musiclyrics", "broccoli"]) {
-    const source2 = JSON.parse(await fs5.readFile("data/translation-work/blog-sources/" + site + ".headings.json", "utf8").catch(() => '{"entries":[],"pages":[]}'));
+  for (const site of [
+    "virtualtokyo",
+    "hsjin85",
+    "citymousejpop",
+    "parallel",
+    "bomuljima",
+    "musiclyrics",
+    "broccoli"
+  ]) {
+    const source2 = JSON.parse(
+      await fs5.readFile("data/translation-work/blog-sources/" + site + ".headings.json", "utf8").catch(() => '{"entries":[],"pages":[]}')
+    );
     let parsedCount = 0, matchedCount = 0;
     for (const record of source2.entries) {
       const parsed = parseAdditionalHeading(site, record.heading);
       if (!parsed) continue;
       parsedCount++;
-      const matches2 = (titleIndex.get(sourceIdentityTitle(parsed.titleOriginal)) ?? []).filter((song) => tableTitleMatch(song, parsed.titleOriginal, parsed.artistOriginal));
+      const matches2 = (titleIndex.get(sourceIdentityTitle(parsed.titleOriginal)) ?? []).filter(
+        (song) => tableTitleMatch(song, parsed.titleOriginal, parsed.artistOriginal)
+      );
       if (!matches2.length) {
         unmatched.push({ site, url: record.url, ...parsed });
         continue;
       }
       for (const song of matches2) {
-        const row = { site, ...record, ...parsed, songId: song.id, number: song.registrations.tj.number };
+        const row = {
+          site,
+          ...record,
+          ...parsed,
+          songId: song.id,
+          number: song.registrations.tj.number
+        };
         bySong.set(song.id, [...bySong.get(song.id) ?? [], row]);
         matchedCount++;
       }
     }
-    sourceStats.push({ site, headings: source2.entries.length, pages: source2.pages.length, listingComplete: !!source2.completeListingTraversal, parsed: parsedCount, matchedRecords: matchedCount });
+    sourceStats.push({
+      site,
+      headings: source2.entries.length,
+      pages: source2.pages.length,
+      listingComplete: !!source2.completeListingTraversal,
+      parsed: parsedCount,
+      matchedRecords: matchedCount
+    });
   }
   const matches = [...bySong].map(([songId, rows2]) => ({ songId, rows: rows2 }));
-  const report = { generatedAt: (/* @__PURE__ */ new Date()).toISOString(), sourceStats, matchedSongs: matches.length, matches, unmatched };
-  await fs5.writeFile("data/translation-work/additional-blog-title-proposals.json", JSON.stringify(report, null, 2) + "\n");
+  const report = {
+    generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    sourceStats,
+    matchedSongs: matches.length,
+    matches,
+    unmatched
+  };
+  await fs5.writeFile(
+    "data/translation-work/additional-blog-title-proposals.json",
+    JSON.stringify(report, null, 2) + "\n"
+  );
   const registry = JSON.parse(await fs5.readFile("data/researched-titles.ko.json", "utf8"));
   const existing = new Set(registry.entries.map((e) => e.songId));
-  console.log(JSON.stringify({ sourceStats, matchedSongs: matches.length, newCandidates: matches.filter((m) => !existing.has(m.songId)).length, sample: matches.slice(0, 6).map((m) => m.rows[0]) }));
+  console.log(
+    JSON.stringify({
+      sourceStats,
+      matchedSongs: matches.length,
+      newCandidates: matches.filter((m) => !existing.has(m.songId)).length,
+      sample: matches.slice(0, 6).map((m) => m.rows[0])
+    })
+  );
 }
 if (process.argv[1]?.endsWith("research-additional-blog-titles.ts")) await main4();
 
@@ -102064,12 +102661,22 @@ function safeKoreanTitle(text) {
 }
 function parseTitlePage(html, meta, siteKey = "jpop") {
   const $ = load3(html), result = [];
-  let article = $(".contents_style,.tt_article_useless_p_margin,.entry-content,.article_view").first();
+  let article = $(
+    ".contents_style,.tt_article_useless_p_margin,.entry-content,.article_view"
+  ).first();
   const heading = $('meta[property="og:title"]').attr("content") ?? $("h1").first().text() ?? $("title").text();
   const parsed = siteKey === "jpop" ? parseSourceHeading(heading) : parseAdditionalHeading(siteKey, heading);
   if (parsed) {
     const ko = safeKoreanTitle(parsed.titleKo);
-    if (ko) result.push({ ...meta, titleOriginal: parsed.titleOriginal, artistOriginal: parsed.artistOriginal, titleKo: ko, ...parsed.artistKo ? { artistKo: parsed.artistKo } : {}, method: "post-heading" });
+    if (ko)
+      result.push({
+        ...meta,
+        titleOriginal: parsed.titleOriginal,
+        artistOriginal: parsed.artistOriginal,
+        titleKo: ko,
+        ...parsed.artistKo ? { artistKo: parsed.artistKo } : {},
+        method: "post-heading"
+      });
   }
   if (!article.length) return result;
   const text = (cell) => {
@@ -102097,7 +102704,14 @@ function parseTitlePage(html, meta, siteKey = "jpop") {
       const titles = lines2(values[titleColumn]), original = titles[0], ko = titles.slice(1).map(safeKoreanTitle).find(Boolean);
       const performer = artistColumn >= 0 ? pair(values[artistColumn] ?? "") : artist;
       if (!ko || !performer) continue;
-      result.push({ ...meta, titleOriginal: original, artistOriginal: performer.original, titleKo: ko, ...performer.ko ? { artistKo: performer.ko } : {}, method: "title-table" });
+      result.push({
+        ...meta,
+        titleOriginal: original,
+        artistOriginal: performer.original,
+        titleKo: ko,
+        ...performer.ko ? { artistKo: performer.ko } : {},
+        method: "title-table"
+      });
     }
   }
   return result;
@@ -102105,7 +102719,10 @@ function parseTitlePage(html, meta, siteKey = "jpop") {
 function selectTitleCandidate(song, candidates) {
   const exact = candidates.filter((c) => exactSourceMatch(song, c) && safeKoreanTitle(c.titleKo));
   const titles = new Set(exact.map((c) => normalize(c.titleKo)));
-  return { status: titles.size === 1 ? "matched" : titles.size > 1 ? "ambiguous" : "not-found", candidates: exact };
+  return {
+    status: titles.size === 1 ? "matched" : titles.size > 1 ? "ambiguous" : "not-found",
+    candidates: exact
+  };
 }
 
 // scripts/research-discovery-titles.ts
@@ -102119,19 +102736,83 @@ var originAllowed = (url) => {
     return false;
   }
 };
-var candidateSchema = z3.object({ titleOriginal: z3.string().min(1), artistOriginal: z3.string().min(1), titleKo: z3.string().refine((s) => !!safeKoreanTitle(s)), artistKo: z3.string().optional(), url: z3.string().refine(originAllowed), publisher: z3.string(), retrievedAt: z3.string().datetime(), contentSha256: z3.string().regex(/^[a-f0-9]{64}$/), method: z3.enum(["title-table", "post-heading"]) }).strict();
-var entrySchema = z3.object({ songId: z3.string(), number: z3.string().regex(/^\d{1,7}$/), titleOriginal: z3.string(), artistOriginal: z3.string(), artistKo: z3.string().refine((s) => !!safeKoreanTitle(s)).optional(), displayTitle: z3.string().refine((s) => !!safeKoreanTitle(s)), subtitle: z3.null(), aliases: z3.array(z3.string()), sources: z3.array(z3.object({ publisher: z3.string(), url: z3.string().refine(originAllowed), note: z3.string(), checkedOn: z3.string() })).min(1), verification: z3.object({ method: z3.literal("exact-original-artist-version"), version: z3.string(), candidates: z3.array(candidateSchema).min(1) }).strict() }).strict();
-var queueSchema = z3.object({ songId: z3.string(), number: z3.string(), titleOriginal: z3.string(), artistOriginal: z3.string(), version: z3.string(), firstSeenAt: z3.string().datetime(), attempts: z3.number().int().nonnegative(), status: z3.enum(["pending", "not-found", "ambiguous", "access-blocked", "error", "resolved"]), lastAttemptAt: z3.string().datetime().optional(), nextAttemptAt: z3.string().datetime().optional(), reason: z3.string().optional(), candidates: z3.array(candidateSchema).optional() }).strict();
-var accessSchema = z3.object({ blocked: z3.object({ status: z3.number().int(), url: z3.string().url(), at: z3.string().datetime() }).strict().optional(), lastAt: z3.number().optional(), day: z3.string().optional(), count: z3.number().int().nonnegative().optional(), robots: z3.object({ text: z3.string(), at: z3.number() }).strict().optional() }).strict();
-var stateSchema = z3.object({ schemaVersion: z3.literal(1), entries: z3.array(entrySchema), queue: z3.record(queueSchema), sources: z3.record(accessSchema), cache: z3.record(z3.object({ at: z3.string().datetime(), candidates: z3.array(candidateSchema) }).strict()) }).strict();
+var candidateSchema = z3.object({
+  titleOriginal: z3.string().min(1),
+  artistOriginal: z3.string().min(1),
+  titleKo: z3.string().refine((s) => !!safeKoreanTitle(s)),
+  artistKo: z3.string().optional(),
+  url: z3.string().refine(originAllowed),
+  publisher: z3.string(),
+  retrievedAt: z3.string().datetime(),
+  contentSha256: z3.string().regex(/^[a-f0-9]{64}$/),
+  method: z3.enum(["title-table", "post-heading"])
+}).strict();
+var entrySchema = z3.object({
+  songId: z3.string(),
+  number: z3.string().regex(/^\d{1,7}$/),
+  titleOriginal: z3.string(),
+  artistOriginal: z3.string(),
+  artistKo: z3.string().refine((s) => !!safeKoreanTitle(s)).optional(),
+  displayTitle: z3.string().refine((s) => !!safeKoreanTitle(s)),
+  subtitle: z3.null(),
+  aliases: z3.array(z3.string()),
+  sources: z3.array(
+    z3.object({
+      publisher: z3.string(),
+      url: z3.string().refine(originAllowed),
+      note: z3.string(),
+      checkedOn: z3.string()
+    })
+  ).min(1),
+  verification: z3.object({
+    method: z3.literal("exact-original-artist-version"),
+    version: z3.string(),
+    candidates: z3.array(candidateSchema).min(1)
+  }).strict()
+}).strict();
+var queueSchema = z3.object({
+  songId: z3.string(),
+  number: z3.string(),
+  titleOriginal: z3.string(),
+  artistOriginal: z3.string(),
+  version: z3.string(),
+  firstSeenAt: z3.string().datetime(),
+  attempts: z3.number().int().nonnegative(),
+  status: z3.enum(["pending", "not-found", "ambiguous", "access-blocked", "error", "resolved"]),
+  lastAttemptAt: z3.string().datetime().optional(),
+  nextAttemptAt: z3.string().datetime().optional(),
+  reason: z3.string().optional(),
+  candidates: z3.array(candidateSchema).optional()
+}).strict();
+var accessSchema = z3.object({
+  blocked: z3.object({ status: z3.number().int(), url: z3.string().url(), at: z3.string().datetime() }).strict().optional(),
+  lastAt: z3.number().optional(),
+  day: z3.string().optional(),
+  count: z3.number().int().nonnegative().optional(),
+  robots: z3.object({ text: z3.string(), at: z3.number() }).strict().optional()
+}).strict();
+var stateSchema = z3.object({
+  schemaVersion: z3.literal(1),
+  entries: z3.array(entrySchema),
+  queue: z3.record(z3.string(), queueSchema),
+  sources: z3.record(z3.string(), accessSchema),
+  cache: z3.record(
+    z3.string(),
+    z3.object({ at: z3.string().datetime(), candidates: z3.array(candidateSchema) }).strict()
+  )
+}).strict();
 var identity = (s) => crypto3.createHash("sha256").update([s.id, s.titleOriginal, s.artistOriginal, s.version].join("\0")).digest("hex").slice(0, 24);
-var hasKorean = (s) => [s.localization?.title === "reviewed" || s.localization?.title === "official-reading" ? s.titleKo : "", ...s.aliases.filter((a) => a.kind === "reviewed" && a.field === "title").map((a) => a.text)].some((t) => /[가-힣]/.test(t) && !containsJapanese(t));
+var hasKorean = (s) => [
+  s.localization?.title === "reviewed" || s.localization?.title === "official-reading" ? s.titleKo : "",
+  ...s.aliases.filter((a) => a.kind === "reviewed" && a.field === "title").map((a) => a.text)
+].some((t) => /[가-힣]/.test(t) && !containsJapanese(t));
 var ready = (s) => hasKorean(s) || !containsJapanese(titleWithoutTieIn(s.titleOriginal)) && !!researchedTitle(s);
 async function readState() {
   try {
     return stateSchema.parse(JSON.parse(await fs6.readFile(filename, "utf8")));
   } catch (e) {
-    if (e.code === "ENOENT") return { schemaVersion: 1, entries: [], queue: {}, sources: {}, cache: {} };
+    if (e.code === "ENOENT")
+      return { schemaVersion: 1, entries: [], queue: {}, sources: {}, cache: {} };
     throw e;
   }
 }
@@ -102142,7 +102823,9 @@ async function writeJson(file, value) {
   await fs6.rename(temp, file);
 }
 function dynamicMatch(song, entry) {
-  return entry.songId === song.id && entry.number === song.registrations.tj.number && entry.verification.version === song.version && exactSourceMatch(song, entry) && entry.verification.candidates.every((c) => exactSourceMatch(song, c) && c.titleKo === entry.displayTitle);
+  return entry.songId === song.id && entry.number === song.registrations.tj.number && entry.verification.version === song.version && exactSourceMatch(song, entry) && entry.verification.candidates.every(
+    (c) => exactSourceMatch(song, c) && c.titleKo === entry.displayTitle
+  );
 }
 var applyDynamic = (song, state) => {
   const entry = state.entries.find((e) => dynamicMatch(song, e));
@@ -102151,9 +102834,35 @@ var applyDynamic = (song, state) => {
 function summarizeTitleResearch(feed2, state, at = (/* @__PURE__ */ new Date()).toISOString(), requests = 0, errors = []) {
   const pending = (feed2.monthly?.entries ?? []).filter((e) => !ready(e.song)).map(({ song }) => {
     const q = state.queue[identity(song)];
-    return { songId: song.id, number: song.registrations.tj.number, titleOriginal: song.titleOriginal, artistOriginal: song.artistOriginal, status: q?.status ?? "pending", firstSeenAt: q?.firstSeenAt ?? at, nextAttemptAt: q?.nextAttemptAt ?? at, reason: q?.reason ?? "Awaiting source research", requiresKorean: containsJapanese(titleWithoutTieIn(song.titleOriginal)) };
+    return {
+      songId: song.id,
+      number: song.registrations.tj.number,
+      titleOriginal: song.titleOriginal,
+      artistOriginal: song.artistOriginal,
+      status: q?.status ?? "pending",
+      firstSeenAt: q?.firstSeenAt ?? at,
+      nextAttemptAt: q?.nextAttemptAt ?? at,
+      reason: q?.reason ?? "Awaiting source research",
+      requiresKorean: containsJapanese(titleWithoutTieIn(song.titleOriginal))
+    };
   });
-  return { schemaVersion: 1, checkedAt: at, feedUpdatedAt: feed2.updatedAt, monthlyTotal: feed2.monthly?.entries.length ?? 0, monthlyAnnotated: (feed2.monthly?.entries.length ?? 0) - pending.length, dynamicReviewed: state.entries.length, requests, alertAfterHours: title_research_sources_default.unresolvedAlertHours, pending, errors, blockedSources: Object.entries(state.sources).filter(([, s]) => s.blocked).map(([key, s]) => ({ source: key, status: s.blocked.status, at: s.blocked.at })), queueCounts: Object.values(state.queue).reduce((out, q) => ({ ...out, [q.status]: (out[q.status] ?? 0) + 1 }), {}) };
+  return {
+    schemaVersion: 1,
+    checkedAt: at,
+    feedUpdatedAt: feed2.updatedAt,
+    monthlyTotal: feed2.monthly?.entries.length ?? 0,
+    monthlyAnnotated: (feed2.monthly?.entries.length ?? 0) - pending.length,
+    dynamicReviewed: state.entries.length,
+    requests,
+    alertAfterHours: title_research_sources_default.unresolvedAlertHours,
+    pending,
+    errors,
+    blockedSources: Object.entries(state.sources).filter(([, s]) => s.blocked).map(([key, s]) => ({ source: key, status: s.blocked.status, at: s.blocked.at })),
+    queueCounts: Object.values(state.queue).reduce(
+      (out, q) => ({ ...out, [q.status]: (out[q.status] ?? 0) + 1 }),
+      {}
+    )
+  };
 }
 async function researchDiscoveryTitles(feed2, options = {}) {
   await fs6.mkdir(root2, { recursive: true });
@@ -102169,24 +102878,51 @@ async function researchDiscoveryTitles(feed2, options = {}) {
     const client = new TitleSourceClient(state.sources, save, options.fetcher, now, options.wait);
     const transform = () => {
       feed2.archive = feed2.archive.map((s) => applyDynamic(s, state));
-      for (const list of [feed2.monthly, feed2.top100]) if (list) for (const entry of list.entries) entry.song = applyDynamic(entry.song, state);
+      for (const list of [feed2.monthly, feed2.top100])
+        if (list) for (const entry of list.entries) entry.song = applyDynamic(entry.song, state);
     };
     transform();
-    const songs = [...new Map([...feed2.monthly?.entries.map((e) => e.song) ?? [], ...discoverySongs(feed2)].map((s) => [s.id, s])).values()];
+    const songs = [
+      ...new Map(
+        [...feed2.monthly?.entries.map((e) => e.song) ?? [], ...discoverySongs(feed2)].map((s) => [
+          s.id,
+          s
+        ])
+      ).values()
+    ];
     const monthlyIds = new Set(feed2.monthly?.entries.map((e) => e.song.id) ?? []);
     const eligible = (song) => monthlyIds.has(song.id) || containsJapanese(titleWithoutTieIn(song.titleOriginal)) || options.forceSongIds?.includes(song.id);
     for (const song of songs) {
       if (!eligible(song) || ready(song) && !options.forceSongIds?.includes(song.id)) continue;
       const key = identity(song);
-      state.queue[key] ??= { songId: song.id, number: song.registrations.tj.number, titleOriginal: song.titleOriginal, artistOriginal: song.artistOriginal, version: song.version, firstSeenAt: at(), attempts: 0, status: "pending" };
+      state.queue[key] ??= {
+        songId: song.id,
+        number: song.registrations.tj.number,
+        titleOriginal: song.titleOriginal,
+        artistOriginal: song.artistOriginal,
+        version: song.version,
+        firstSeenAt: at(),
+        attempts: 0,
+        status: "pending"
+      };
     }
     await save();
     const page = async (site, url) => {
       if (!originAllowed(url)) throw Error("Unapproved source page");
       const cached = state.cache[url];
-      if (cached && now() - Date.parse(cached.at) < title_research_sources_default.cacheHours * 36e5) return cached.candidates;
+      if (cached && now() - Date.parse(cached.at) < title_research_sources_default.cacheHours * 36e5)
+        return cached.candidates;
       const result = await client.get(site, url);
-      const candidates = parseTitlePage(result.html, { url, publisher: site.publisher, retrievedAt: result.retrievedAt, contentSha256: result.sha256 }, site.key);
+      const candidates = parseTitlePage(
+        result.html,
+        {
+          url,
+          publisher: site.publisher,
+          retrievedAt: result.retrievedAt,
+          contentSha256: result.sha256
+        },
+        site.key
+      );
       state.cache[url] = { at: at(), candidates };
       await save();
       return candidates;
@@ -102200,9 +102936,14 @@ async function researchDiscoveryTitles(feed2, options = {}) {
       } catch (e) {
         if (!String(e).includes("robots-disallowed")) throw e;
         const result = await client.get(site, site.origin + "/rss"), $ = load4(result.html, { xmlMode: true });
-        links = $("item").toArray().map((item) => ({ url: $(item).find("link").first().text().trim(), heading: $(item).find("title").first().text().trim() }));
+        links = $("item").toArray().map((item) => ({
+          url: $(item).find("link").first().text().trim(),
+          heading: $(item).find("title").first().text().trim()
+        }));
       }
-      links = links.filter((l) => originAllowed(l.url) && titleSourceIdentity(l.heading).includes(titleSourceIdentity(song.titleOriginal))).slice(0, 2);
+      links = links.filter(
+        (l) => originAllowed(l.url) && titleSourceIdentity(l.heading).includes(titleSourceIdentity(song.titleOriginal))
+      ).slice(0, 2);
       const found = [];
       for (const link of links) found.push(...await page(site, link.url));
       return found;
@@ -102249,9 +102990,42 @@ async function researchDiscoveryTitles(feed2, options = {}) {
         q.candidates = selected.candidates;
         if (selected.status === "matched") {
           const chosen = selected.candidates[0];
-          const artists = [...new Set(selected.candidates.map((c) => c.artistKo).filter((s) => !!s && !!safeKoreanTitle(s)))];
-          const entry = entrySchema.parse({ songId: song.id, number: song.registrations.tj.number, titleOriginal: song.titleOriginal, artistOriginal: song.artistOriginal, ...artists.length === 1 ? { artistKo: artists[0] } : {}, displayTitle: chosen.titleKo, subtitle: null, aliases: [chosen.titleKo], sources: [...new Map(selected.candidates.map((c) => [c.url, { publisher: c.publisher, url: c.url, checkedOn: c.retrievedAt.slice(0, 10), note: "\uC790\uB3D9 \uC6D0\uC81C\xB7\uAC00\uC218\xB7\uBC84\uC804 \uC77C\uCE58 \uD655\uC778. \uC81C\uBAA9 \uD45C\uAE30 \uBA54\uD0C0\uB370\uC774\uD130\uB9CC \uC218\uC9D1; \uACF5\uC2DD TJ \uBC88\uD638\xB7\uC21C\uC704 \uADFC\uAC70\uC640 \uBCC4\uB3C4." }])).values()], verification: { method: "exact-original-artist-version", version: song.version, candidates: selected.candidates } });
-          state.entries = state.entries.filter((e) => e.songId !== song.id && e.number !== entry.number);
+          const artists = [
+            ...new Set(
+              selected.candidates.map((c) => c.artistKo).filter((s) => !!s && !!safeKoreanTitle(s))
+            )
+          ];
+          const entry = entrySchema.parse({
+            songId: song.id,
+            number: song.registrations.tj.number,
+            titleOriginal: song.titleOriginal,
+            artistOriginal: song.artistOriginal,
+            ...artists.length === 1 ? { artistKo: artists[0] } : {},
+            displayTitle: chosen.titleKo,
+            subtitle: null,
+            aliases: [chosen.titleKo],
+            sources: [
+              ...new Map(
+                selected.candidates.map((c) => [
+                  c.url,
+                  {
+                    publisher: c.publisher,
+                    url: c.url,
+                    checkedOn: c.retrievedAt.slice(0, 10),
+                    note: "\uC790\uB3D9 \uC6D0\uC81C\xB7\uAC00\uC218\xB7\uBC84\uC804 \uC77C\uCE58 \uD655\uC778. \uC81C\uBAA9 \uD45C\uAE30 \uBA54\uD0C0\uB370\uC774\uD130\uB9CC \uC218\uC9D1; \uACF5\uC2DD TJ \uBC88\uD638\xB7\uC21C\uC704 \uADFC\uAC70\uC640 \uBCC4\uB3C4."
+                  }
+                ])
+              ).values()
+            ],
+            verification: {
+              method: "exact-original-artist-version",
+              version: song.version,
+              candidates: selected.candidates
+            }
+          });
+          state.entries = state.entries.filter(
+            (e) => e.songId !== song.id && e.number !== entry.number
+          );
           state.entries.push(entry);
           delete q.nextAttemptAt;
           delete q.reason;
@@ -102269,15 +103043,22 @@ async function researchDiscoveryTitles(feed2, options = {}) {
       await save();
     }
     transform();
-    for (const [url, cached] of Object.entries(state.cache)) if (now() - Date.parse(cached.at) > 30 * 864e5) delete state.cache[url];
-    const keys = Object.keys(state.cache).sort((a, b) => Date.parse(state.cache[b].at) - Date.parse(state.cache[a].at));
+    for (const [url, cached] of Object.entries(state.cache))
+      if (now() - Date.parse(cached.at) > 30 * 864e5) delete state.cache[url];
+    const keys = Object.keys(state.cache).sort(
+      (a, b) => Date.parse(state.cache[b].at) - Date.parse(state.cache[a].at)
+    );
     for (const url of keys.slice(80)) delete state.cache[url];
     await save();
     const summary = summarizeTitleResearch(feed2, state, at(), client.count, errors);
     if (!options.dryRun) {
       await writeJson(root2 + "/title-research-report.json", summary);
       await writeJson("public/title-research.json", summary);
-      await writeJson("public/title-reviews.json", { schemaVersion: 1, checkedAt: summary.checkedAt, entries: state.entries });
+      await writeJson("public/title-reviews.json", {
+        schemaVersion: 1,
+        checkedAt: summary.checkedAt,
+        entries: state.entries
+      });
     }
     return { feed: feed2, state, summary };
   } finally {
@@ -102290,47 +103071,85 @@ var clean = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 function parseRows(items, part, month) {
   const seen = /* @__PURE__ */ new Set(), ranks = /* @__PURE__ */ new Set();
   const result = items.map((item) => {
-    const row = { number: clean(item.pro), title: clean(item.indexTitle), artist: clean(item.indexSong) };
-    if (!/^\d{1,7}$/.test(row.number) || !row.title || !row.artist || seen.has(row.number)) throw Error("Missing/duplicate TJ metadata");
+    const row = {
+      number: clean(item.pro),
+      title: clean(item.indexTitle),
+      artist: clean(item.indexSong)
+    };
+    if (!/^\d{1,7}$/.test(row.number) || !row.title || !row.artist || seen.has(row.number))
+      throw Error("Missing/duplicate TJ metadata");
     seen.add(row.number);
     if (part === "monthly") {
       row.addedOn = clean(item.publishdate);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(row.addedOn) || !row.addedOn.startsWith(month + "-")) throw Error("Monthly publish date missing or outside requested month");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(row.addedOn) || !row.addedOn.startsWith(month + "-"))
+        throw Error("Monthly publish date missing or outside requested month");
     } else {
       row.rank = Number(item.rank);
-      if (!Number.isInteger(row.rank) || row.rank < 1 || row.rank > 100 || ranks.has(row.rank)) throw Error("Invalid/duplicate chart rank");
+      if (!Number.isInteger(row.rank) || row.rank < 1 || row.rank > 100 || ranks.has(row.rank))
+        throw Error("Invalid/duplicate chart rank");
       ranks.add(row.rank);
     }
     return row;
   });
-  if (part === "top100" && result.length !== 100) throw Error("Incomplete TOP100; preserve previous chart");
+  if (part === "top100" && result.length !== 100)
+    throw Error("Incomplete TOP100; preserve previous chart");
   return result;
 }
-function localizeRow(row, known, artists, meanings, checkedAt, evidenceFile, sourceUrl) {
+function localizeRow(row, known, artists, _retiredMeanings, checkedAt, evidenceFile, sourceUrl) {
   const sameTitle = known && normalize(titleWithoutTieIn(known.titleOriginal)) === normalize(titleWithoutTieIn(row.title));
   const sameArtist = known && normalize(known.artistOriginal) === normalize(row.artist);
   const titleDraft = kanaReadingDraft(mainTitle(row.title)), artistDraft = kanaReadingDraft(row.artist);
   const artistName = artists.get(normalize(row.artist));
-  const aliases = (known?.aliases ?? []).filter((a) => a.field === "title" ? sameTitle : sameArtist);
-  if (titleDraft && !aliases.some((a) => a.field === "title" && normalize(a.text) === normalize(titleDraft))) aliases.push({ text: titleDraft, field: "title", kind: "generated", generator: "kana-reading-v2" });
+  const aliases = (known?.aliases ?? []).filter(
+    (a) => a.field === "title" ? sameTitle : sameArtist
+  );
+  if (titleDraft && !aliases.some((a) => a.field === "title" && normalize(a.text) === normalize(titleDraft)))
+    aliases.push({
+      text: titleDraft,
+      field: "title",
+      kind: "generated",
+      generator: "kana-reading-v2"
+    });
   try {
-    return applyTitlePolicy(tjSongSchema.parse({
-      id: known?.id ?? "tj-" + row.number,
-      workId: known?.workId ?? "tj-record-" + row.number,
-      artistId: sameArtist ? known.artistId : "tj-artist-" + crypto4.createHash("sha256").update(row.artist).digest("hex").slice(0, 16),
-      titleKo: sameTitle ? known.titleKo : titleDraft ?? row.title,
-      artistKo: sameArtist ? known.artistKo : artistName ?? artistDraft ?? row.artist,
-      titleOriginal: row.title,
-      artistOriginal: row.artist,
-      version: known?.version ?? row.title.match(/[（(](?:movie|live|acoustic|unplugged|ライブ|アコースティック)\s*(?:ver(?:sion)?\.?)?[）)]/i)?.[0] ?? "\uACF5\uC2DD \uB4F1\uB85D\uACE1",
-      aliases,
-      localization: { title: sameTitle ? known.localization?.title ?? "reviewed" : titleDraft ? "generated" : "pending", artist: sameArtist ? known.localization?.artist ?? "reviewed" : artistName ? "reviewed" : artistDraft ? "generated" : "pending" },
-      registrations: { tj: { status: "registered", number: row.number, sourceUrl, checkedAt, evidenceFile, sourceTitle: row.title, sourceArtist: row.artist } }
-    }));
+    return applyTitlePolicy(
+      tjSongSchema.parse({
+        id: known?.id ?? "tj-" + row.number,
+        workId: known?.workId ?? "tj-record-" + row.number,
+        artistId: sameArtist ? known.artistId : "tj-artist-" + crypto4.createHash("sha256").update(row.artist).digest("hex").slice(0, 16),
+        titleKo: sameTitle ? known.titleKo : titleDraft ?? row.title,
+        artistKo: sameArtist ? known.artistKo : artistName ?? artistDraft ?? row.artist,
+        titleOriginal: row.title,
+        artistOriginal: row.artist,
+        version: known?.version ?? row.title.match(
+          /[（(](?:movie|live|acoustic|unplugged|ライブ|アコースティック)\s*(?:ver(?:sion)?\.?)?[）)]/i
+        )?.[0] ?? "\uACF5\uC2DD \uB4F1\uB85D\uACE1",
+        aliases,
+        localization: {
+          title: sameTitle ? known.localization?.title ?? "reviewed" : titleDraft ? "generated" : "pending",
+          artist: sameArtist ? known.localization?.artist ?? "reviewed" : artistName ? "reviewed" : artistDraft ? "generated" : "pending"
+        },
+        registrations: {
+          tj: {
+            status: "registered",
+            number: row.number,
+            sourceUrl,
+            checkedAt,
+            evidenceFile,
+            sourceTitle: row.title,
+            sourceArtist: row.artist
+          }
+        }
+      })
+    );
   } catch (error) {
     const issues = error?.issues;
-    const detail = issues?.map((issue) => `${issue.path.join(".") || "song"}:${issue.code}${issue.keys ? `(${issue.keys.join(",")})` : ""}`).join("; ") ?? String(error);
-    throw new Error(`TJ ${/^\d{1,7}$/.test(row.number) ? row.number : "invalid-number"} metadata rejected: ${detail.slice(0, 260)}`, { cause: error });
+    const detail = issues?.map(
+      (issue) => `${issue.path.join(".") || "song"}:${issue.code}${issue.keys ? `(${issue.keys.join(",")})` : ""}`
+    ).join("; ") ?? String(error);
+    throw new Error(
+      `TJ ${/^\d{1,7}$/.test(row.number) ? row.number : "invalid-number"} metadata rejected: ${detail.slice(0, 260)}`,
+      { cause: error }
+    );
   }
 }
 async function atomicJson(filename2, value) {
@@ -102339,17 +103158,18 @@ async function atomicJson(filename2, value) {
   if (await fs7.readFile(filename2, "utf8").catch(() => null) === text) return;
   const temporary = filename2 + `.${process.pid}.tmp`;
   await fs7.writeFile(temporary, text);
-  for (let attempt = 0; attempt < 5; attempt++) try {
-    await fs7.rename(temporary, filename2);
-    return;
-  } catch (error) {
-    if (attempt === 4) {
-      await fs7.unlink(temporary).catch(() => {
-      });
-      throw error;
+  for (let attempt = 0; attempt < 5; attempt++)
+    try {
+      await fs7.rename(temporary, filename2);
+      return;
+    } catch (error) {
+      if (attempt === 4) {
+        await fs7.unlink(temporary).catch(() => {
+        });
+        throw error;
+      }
+      await new Promise((r) => setTimeout(r, 150 * 2 ** attempt));
     }
-    await new Promise((r) => setTimeout(r, 150 * 2 ** attempt));
-  }
 }
 async function refreshDiscovery({ dryRun = false, now = /* @__PURE__ */ new Date() } = {}) {
   const root3 = "data/discovery";
@@ -102366,19 +103186,49 @@ async function refreshDiscovery({ dryRun = false, now = /* @__PURE__ */ new Date
   try {
     const day = koreanDate(now), month = day.slice(0, 7), runId = now.toISOString().replace(/[:.]/g, "-");
     const previous = await fs7.readFile(root3 + "/snapshot.json", "utf8").then((raw) => discoverySchema.parse(JSON.parse(raw))).catch(() => null);
-    const feed2 = { schemaVersion: 1, updatedAt: previous?.updatedAt ?? now.toISOString(), lastAttemptAt: now.toISOString(), archive: discoverySongs(previous), schedule: { timezone: "Asia/Seoul", hours: [...DISCOVERY_REFRESH_HOURS] }, monthly: previous?.monthly ?? null, top100: previous?.top100 ?? null, errors: [] };
+    const feed2 = {
+      schemaVersion: 1,
+      updatedAt: previous?.updatedAt ?? now.toISOString(),
+      lastAttemptAt: now.toISOString(),
+      archive: discoverySongs(previous),
+      schedule: { timezone: "Asia/Seoul", hours: [...DISCOVERY_REFRESH_HOURS] },
+      monthly: previous?.monthly ?? null,
+      top100: previous?.top100 ?? null,
+      errors: []
+    };
     const client = new TJPublicClient(root3 + "/request-state.json");
     const rawCatalogue = JSON.parse(await fs7.readFile("data/catalog.json", "utf8"));
-    const catalogue = catalogSchema.parse({ ...rawCatalogue, songs: rawCatalogue.songs.map((song) => ({ ...song, registrations: { tj: song.registrations.tj, ky: song.registrations.ky ?? { status: "pending" } } })) });
-    const known = new Map(catalogue.songs.map((song) => [song.registrations.tj.number, tjSongSchema.parse({ ...song, registrations: { tj: song.registrations.tj } })]));
-    for (const song of discoverySongs(previous)) if (!known.has(song.registrations.tj.number)) known.set(song.registrations.tj.number, song);
+    const editingCatalog = catalogSchema.safeParse(rawCatalogue);
+    const tjCatalog = editingCatalog.success ? null : tjCatalogSchema.parse(rawCatalogue);
+    const catalogue = editingCatalog.success ? editingCatalog.data : catalogSchema.parse({
+      ...tjCatalog,
+      songs: tjCatalog.songs.map((song) => ({
+        ...song,
+        registrations: { tj: song.registrations.tj, ky: { status: "pending" } }
+      }))
+    });
+    const known = new Map(
+      catalogue.songs.map((song) => [
+        song.registrations.tj.number,
+        tjSongSchema.parse({ ...song, registrations: { tj: song.registrations.tj } })
+      ])
+    );
+    for (const song of discoverySongs(previous))
+      if (!known.has(song.registrations.tj.number)) known.set(song.registrations.tj.number, song);
     const artists = /* @__PURE__ */ new Map();
-    for (const song of catalogue.songs) if (song.localization?.artist === "reviewed" || song.localization?.artist === "official-reading") artists.set(normalize(song.artistOriginal), song.artistKo);
+    for (const song of catalogue.songs)
+      if (song.localization?.artist === "reviewed" || song.localization?.artist === "official-reading")
+        artists.set(normalize(song.artistOriginal), song.artistKo);
     const curated = JSON.parse(await fs7.readFile("data/curated-search-aliases.json", "utf8"));
-    for (const [artist, name] of Object.entries(curated.artists)) artists.set(normalize(artist), String(name));
+    for (const [artist, name] of Object.entries(curated.artists))
+      artists.set(normalize(artist), String(name));
     const meanings = {};
     const classification = JSON.parse(await fs7.readFile(root3 + "/classification.json", "utf8").catch(() => "{}"));
-    const addError = (part, error) => feed2.errors.push({ part, at: (/* @__PURE__ */ new Date()).toISOString(), message: String(error).slice(0, 350) });
+    const addError = (part, error) => feed2.errors.push({
+      part,
+      at: (/* @__PURE__ */ new Date()).toISOString(),
+      message: String(error).slice(0, 350)
+    });
     try {
       await fs7.writeFile(root3 + "/robots.txt", await client.init());
       await client.request("/chart/top100");
@@ -102386,24 +103236,82 @@ async function refreshDiscovery({ dryRun = false, now = /* @__PURE__ */ new Date
         const chart = await readAvailableChart(client, day);
         const rows2 = parseRows(chart.items, "top100", chart.startDate.slice(0, 7));
         const checkedAt = (/* @__PURE__ */ new Date()).toISOString(), evidenceFile = `discovery-chart-${runId}.json`, sourceUrl = "https://www.tjmedia.com/chart/top100";
-        await atomicJson(root3 + "/history/" + evidenceFile, { sourceUrl, checkedAt, parameters: { chartType: "TOP", strType: "3", searchStartDate: chart.startDate, searchEndDate: chart.endDate }, rows: rows2 });
-        await atomicJson("data/evidence/" + evidenceFile, { company: "tj", query: `JPOP TOP100 ${chart.startDate} to ${chart.endDate}`, url: sourceUrl, checkedAt, httpStatus: 200, scope: "Official website anonymous JPOP chart query, strType=3, chartType=TOP; ranks in requested period", rows: rows2.map(({ number, title, artist }) => ({ number, title, artist })) });
-        feed2.top100 = { startDate: chart.startDate, endDate: chart.endDate, checkedAt, sourceUrl, entries: rows2.map((row) => ({ rank: row.rank, song: localizeRow(row, known.get(row.number), artists, meanings, checkedAt, evidenceFile, sourceUrl) })).sort((a, b) => a.rank - b.rank) };
-        for (const row of rows2) classification[row.number] = { title: row.title, artist: row.artist, japanese: true, checkedAt, sourceUrl };
+        await atomicJson(root3 + "/history/" + evidenceFile, {
+          sourceUrl,
+          checkedAt,
+          parameters: {
+            chartType: "TOP",
+            strType: "3",
+            searchStartDate: chart.startDate,
+            searchEndDate: chart.endDate
+          },
+          rows: rows2
+        });
+        await atomicJson("data/evidence/" + evidenceFile, {
+          company: "tj",
+          query: `JPOP TOP100 ${chart.startDate} to ${chart.endDate}`,
+          url: sourceUrl,
+          checkedAt,
+          httpStatus: 200,
+          scope: "Official website anonymous JPOP chart query, strType=3, chartType=TOP; ranks in requested period",
+          rows: rows2.map(({ number, title, artist }) => ({ number, title, artist }))
+        });
+        feed2.top100 = {
+          startDate: chart.startDate,
+          endDate: chart.endDate,
+          checkedAt,
+          sourceUrl,
+          entries: rows2.map((row) => ({
+            rank: row.rank,
+            song: localizeRow(
+              row,
+              known.get(row.number),
+              artists,
+              meanings,
+              checkedAt,
+              evidenceFile,
+              sourceUrl
+            )
+          })).sort((a, b) => a.rank - b.rank)
+        };
+        for (const row of rows2)
+          classification[row.number] = {
+            title: row.title,
+            artist: row.artist,
+            japanese: true,
+            checkedAt,
+            sourceUrl
+          };
       } catch (error) {
         addError("top100", error);
       }
       try {
-        const rows2 = parseRows(await client.json("/legacy/api/newSongOfMonth", { searchYm: month.replace("-", "") }), "monthly", month);
-        if (rows2.length === 0 && previous?.monthly?.month === month && previous.monthly.totalFetched > 0) throw Error("Unexpected empty current-month response; preserve previous monthly list");
+        const rows2 = parseRows(
+          await client.json("/legacy/api/newSongOfMonth", { searchYm: month.replace("-", "") }),
+          "monthly",
+          month
+        );
+        if (rows2.length === 0 && previous?.monthly?.month === month && previous.monthly.totalFetched > 0)
+          throw Error("Unexpected empty current-month response; preserve previous monthly list");
         const checkedAt = (/* @__PURE__ */ new Date()).toISOString(), sourceUrl = "https://www.tjmedia.com/song/recent_song";
-        await atomicJson(`${root3}/history/discovery-monthly-${runId}.json`, { sourceUrl, checkedAt, parameters: { searchYm: month.replace("-", "") }, rows: rows2 });
+        await atomicJson(`${root3}/history/discovery-monthly-${runId}.json`, {
+          sourceUrl,
+          checkedAt,
+          parameters: { searchYm: month.replace("-", "") },
+          rows: rows2
+        });
         const candidates = rows2.filter((row) => {
           const record = classification[row.number];
           if (record && record.title === row.title && record.artist === row.artist) return false;
           const old = known.get(row.number);
           if (old && normalize(old.artistOriginal) === normalize(row.artist)) {
-            classification[row.number] = { title: row.title, artist: row.artist, japanese: true, checkedAt, sourceUrl: old.registrations.tj.sourceUrl };
+            classification[row.number] = {
+              title: row.title,
+              artist: row.artist,
+              japanese: true,
+              checkedAt,
+              sourceUrl: old.registrations.tj.sourceUrl
+            };
             return false;
           }
           return true;
@@ -102419,16 +103327,41 @@ async function refreshDiscovery({ dryRun = false, now = /* @__PURE__ */ new Date
             const matches = /* @__PURE__ */ new Map();
             let groupUrl = "";
             for (let page = 1; page <= pages; page++) {
-              const params = new URLSearchParams({ nationType: "JPN", strType: "16", searchTxt: query, pageRowCnt: "100", pageNo: String(page) });
+              const params = new URLSearchParams({
+                nationType: "JPN",
+                strType: "16",
+                searchTxt: query,
+                pageRowCnt: "100",
+                pageNo: String(page)
+              });
               groupUrl = "https://www.tjmedia.com/song/accompaniment_search?" + params;
-              const result = parseJapaneseSearch(await client.request("/song/accompaniment_search?" + params), query, page);
-              if (page > 1 && pages !== result.totalPages) throw Error("JPN page count changed during query");
+              const result = parseJapaneseSearch(
+                await client.request("/song/accompaniment_search?" + params),
+                query,
+                page
+              );
+              if (page > 1 && pages !== result.totalPages)
+                throw Error("JPN page count changed during query");
               pages = result.totalPages;
               for (const row of result.rows) matches.set(row.number, row);
             }
             const matchingRows = group.filter((row) => matches.has(row.number));
-            await atomicJson(`${root3}/history/${runId}-jpn-${query}.json`, { query, checkedAt: (/* @__PURE__ */ new Date()).toISOString(), sourceUrl: groupUrl, pages, confirmedNumbers: matchingRows.map((row) => row.number), candidateNumbers: group.map((row) => row.number) });
-            for (const row of group) classification[row.number] = { title: row.title, artist: row.artist, japanese: matches.has(row.number), checkedAt: (/* @__PURE__ */ new Date()).toISOString(), sourceUrl: groupUrl };
+            await atomicJson(`${root3}/history/${runId}-jpn-${query}.json`, {
+              query,
+              checkedAt: (/* @__PURE__ */ new Date()).toISOString(),
+              sourceUrl: groupUrl,
+              pages,
+              confirmedNumbers: matchingRows.map((row) => row.number),
+              candidateNumbers: group.map((row) => row.number)
+            });
+            for (const row of group)
+              classification[row.number] = {
+                title: row.title,
+                artist: row.artist,
+                japanese: matches.has(row.number),
+                checkedAt: (/* @__PURE__ */ new Date()).toISOString(),
+                sourceUrl: groupUrl
+              };
           } catch (error) {
             addError("monthly", error);
             break;
@@ -102443,8 +103376,34 @@ async function refreshDiscovery({ dryRun = false, now = /* @__PURE__ */ new Date
           return !record || record.title !== row.title || record.artist !== row.artist;
         });
         const evidenceFile = `discovery-monthly-${runId}.json`;
-        await atomicJson("data/evidence/" + evidenceFile, { company: "tj", query: month, url: sourceUrl, checkedAt, httpStatus: 200, scope: "Official monthly new additions; Japanese classification separately verified via official JPN search/chart and classification.json", rows: japanese2.map(({ number, title, artist }) => ({ number, title, artist })) });
-        feed2.monthly = { month, checkedAt, sourceUrl, totalFetched: rows2.length, unclassifiedCount: unclassified.length, entries: japanese2.map((row) => ({ addedOn: row.addedOn, song: localizeRow(row, known.get(row.number), artists, meanings, checkedAt, evidenceFile, sourceUrl) })).sort((a, b) => b.addedOn.localeCompare(a.addedOn)) };
+        await atomicJson("data/evidence/" + evidenceFile, {
+          company: "tj",
+          query: month,
+          url: sourceUrl,
+          checkedAt,
+          httpStatus: 200,
+          scope: "Official monthly new additions; Japanese classification separately verified via official JPN search/chart and classification.json",
+          rows: japanese2.map(({ number, title, artist }) => ({ number, title, artist }))
+        });
+        feed2.monthly = {
+          month,
+          checkedAt,
+          sourceUrl,
+          totalFetched: rows2.length,
+          unclassifiedCount: unclassified.length,
+          entries: japanese2.map((row) => ({
+            addedOn: row.addedOn,
+            song: localizeRow(
+              row,
+              known.get(row.number),
+              artists,
+              meanings,
+              checkedAt,
+              evidenceFile,
+              sourceUrl
+            )
+          })).sort((a, b) => b.addedOn.localeCompare(a.addedOn))
+        };
         await atomicJson(root3 + "/classification.json", classification);
       } catch (error) {
         addError("monthly", error);
@@ -102458,14 +103417,29 @@ async function refreshDiscovery({ dryRun = false, now = /* @__PURE__ */ new Date
     try {
       await researchDiscoveryTitles(feed2, { dryRun, allowRequests: feed2.errors.length === 0 });
     } catch (error) {
-      const summary = summarizeTitleResearch(feed2, { schemaVersion: 1, entries: [], queue: {}, sources: {}, cache: {} }, (/* @__PURE__ */ new Date()).toISOString(), 0, ["research-state-error: " + String(error).slice(0, 220)]);
+      const summary = summarizeTitleResearch(
+        feed2,
+        { schemaVersion: 1, entries: [], queue: {}, sources: {}, cache: {} },
+        (/* @__PURE__ */ new Date()).toISOString(),
+        0,
+        ["research-state-error: " + String(error).slice(0, 220)]
+      );
       if (!dryRun) {
         await atomicJson(root3 + "/title-research-report.json", summary);
         await atomicJson("public/title-research.json", summary);
       }
     }
     discoverySchema.parse(feed2);
-    const report = { at: (/* @__PURE__ */ new Date()).toISOString(), dryRun, requests: client.count, month, monthly: feed2.monthly?.entries.length ?? 0, unclassified: feed2.monthly?.unclassifiedCount ?? 0, top100: feed2.top100?.entries.length ?? 0, errors: feed2.errors };
+    const report = {
+      at: (/* @__PURE__ */ new Date()).toISOString(),
+      dryRun,
+      requests: client.count,
+      month,
+      monthly: feed2.monthly?.entries.length ?? 0,
+      unclassified: feed2.monthly?.unclassifiedCount ?? 0,
+      top100: feed2.top100?.entries.length ?? 0,
+      errors: feed2.errors
+    };
     if (!dryRun) {
       if (previous) await atomicJson(root3 + "/history/" + runId + "-before.json", previous);
       await atomicJson(root3 + "/snapshot.json", feed2);
@@ -102476,40 +103450,80 @@ async function refreshDiscovery({ dryRun = false, now = /* @__PURE__ */ new Date
     if (feed2.errors.length) process.exitCode = 1;
     return feed2;
   } catch (error) {
-    await atomicJson(root3 + "/last-run.json", { at: (/* @__PURE__ */ new Date()).toISOString(), dryRun, errors: [{ part: "refresh", message: String(error).slice(0, 350) }] });
+    await atomicJson(root3 + "/last-run.json", {
+      at: (/* @__PURE__ */ new Date()).toISOString(),
+      dryRun,
+      errors: [{ part: "refresh", message: String(error).slice(0, 350) }]
+    });
     throw error;
   } finally {
     await fs7.unlink(lock);
   }
 }
-if (process.argv[1] && path3.basename(fileURLToPath(import.meta.url)) === "refresh-discovery.ts" && fileURLToPath(import.meta.url) === path3.resolve(process.argv[1])) await refreshDiscovery({ dryRun: process.argv.includes("--dry-run") });
+if (process.argv[1] && path3.basename(fileURLToPath(import.meta.url)) === "refresh-discovery.ts" && fileURLToPath(import.meta.url) === path3.resolve(process.argv[1]))
+  await refreshDiscovery({ dryRun: process.argv.includes("--dry-run") });
 
 // scripts/validate-discovery.ts
 import fs8 from "node:fs/promises";
 import path4 from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 async function validateDiscovery() {
-  const feed2 = discoverySchema.parse(JSON.parse(await fs8.readFile("public/discovery.json", "utf8")));
+  const feed2 = discoverySchema.parse(
+    JSON.parse(await fs8.readFile("public/discovery.json", "utf8"))
+  );
   for (const song of discoverySongs(feed2)) {
     const r = song.registrations.tj;
     const evidence = JSON.parse(await fs8.readFile("data/evidence/" + r.evidenceFile, "utf8"));
-    if (evidence.url !== r.sourceUrl || evidence.checkedAt !== r.checkedAt || !evidence.rows.some((row) => row.number === r.number && row.title === r.sourceTitle && row.artist === r.sourceArtist)) throw Error(`Discovery evidence mismatch: ${song.id}`);
+    if (evidence.url !== r.sourceUrl || evidence.checkedAt !== r.checkedAt || !evidence.rows.some(
+      (row) => row.number === r.number && row.title === r.sourceTitle && row.artist === r.sourceArtist
+    ))
+      throw Error(`Discovery evidence mismatch: ${song.id}`);
   }
   if (feed2.top100) {
-    const source2 = JSON.parse(await fs8.readFile("data/discovery/history/" + feed2.top100.entries[0].song.registrations.tj.evidenceFile, "utf8"));
-    for (const entry of feed2.top100.entries) if (!source2.rows.some((row) => row.number === entry.song.registrations.tj.number && row.rank === entry.rank)) throw Error("Official chart rank mismatch");
+    const source2 = JSON.parse(
+      await fs8.readFile(
+        "data/discovery/history/" + feed2.top100.entries[0].song.registrations.tj.evidenceFile,
+        "utf8"
+      )
+    );
+    for (const entry of feed2.top100.entries)
+      if (!source2.rows.some(
+        (row) => row.number === entry.song.registrations.tj.number && row.rank === entry.rank
+      ))
+        throw Error("Official chart rank mismatch");
   }
   if (feed2.monthly?.entries.length) {
-    const source2 = JSON.parse(await fs8.readFile("data/discovery/history/" + feed2.monthly.entries[0].song.registrations.tj.evidenceFile, "utf8"));
-    for (const entry of feed2.monthly.entries) if (!source2.rows.some((row) => row.number === entry.song.registrations.tj.number && row.addedOn === entry.addedOn)) throw Error("Official monthly addition date mismatch");
+    const source2 = JSON.parse(
+      await fs8.readFile(
+        "data/discovery/history/" + feed2.monthly.entries[0].song.registrations.tj.evidenceFile,
+        "utf8"
+      )
+    );
+    for (const entry of feed2.monthly.entries)
+      if (!source2.rows.some(
+        (row) => row.number === entry.song.registrations.tj.number && row.addedOn === entry.addedOn
+      ))
+        throw Error("Official monthly addition date mismatch");
   }
-  console.log(JSON.stringify({ discoveryVerified: true, month: feed2.monthly?.month, monthly: feed2.monthly?.entries.length, top100: feed2.top100?.entries.length, archive: feed2.archive.length, errors: feed2.errors.length }));
+  console.log(
+    JSON.stringify({
+      discoveryVerified: true,
+      month: feed2.monthly?.month,
+      monthly: feed2.monthly?.entries.length,
+      top100: feed2.top100?.entries.length,
+      archive: feed2.archive.length,
+      errors: feed2.errors.length
+    })
+  );
   return feed2;
 }
-if (process.argv[1] && path4.basename(fileURLToPath2(import.meta.url)) === "validate-discovery.ts" && fileURLToPath2(import.meta.url) === path4.resolve(process.argv[1])) await validateDiscovery();
+if (process.argv[1] && path4.basename(fileURLToPath2(import.meta.url)) === "validate-discovery.ts" && fileURLToPath2(import.meta.url) === path4.resolve(process.argv[1]))
+  await validateDiscovery();
 
 // deploy/cloud-entry.ts
-var allowed = (name) => /^(?:data\/(?:catalog\.json|curated-search-aliases\.json|title-meanings\.ko\.json|discovery\/(?:snapshot\.json|classification\.json|request-state\.json|last-run\.json|title-research-state\.json|title-research-report\.json|history\/[a-zA-Z0-9.-]+\.json)|evidence\/[a-zA-Z0-9.-]+\.json)|public\/(?:discovery|title-research|title-reviews)\.json)$/.test(name);
+var allowed = (name) => /^(?:data\/(?:catalog\.json|curated-search-aliases\.json|title-meanings\.ko\.json|discovery\/(?:snapshot\.json|classification\.json|request-state\.json|last-run\.json|title-research-state\.json|title-research-report\.json|history\/[a-zA-Z0-9.-]+\.json)|evidence\/[a-zA-Z0-9.-]+\.json)|public\/(?:discovery|title-research|title-reviews)\.json)$/.test(
+  name
+);
 async function unpack(filename2) {
   const files2 = JSON.parse(gunzipSync(await fs9.readFile(filename2)).toString("utf8"));
   for (const [name, value] of Object.entries(files2)) {
@@ -102519,34 +103533,61 @@ async function unpack(filename2) {
 }
 await unpack("seed.json.gz");
 await unpack("state.json.gz");
-if (!process.argv.includes("--check")) try {
-  await refreshDiscovery();
-} catch (error) {
-  console.error(JSON.stringify({ event: "refresh-failed", message: String(error) }));
-  process.exitCode = 1;
-}
+if (!process.argv.includes("--check"))
+  try {
+    await refreshDiscovery();
+  } catch (error) {
+    console.error(JSON.stringify({ event: "refresh-failed", message: String(error) }));
+    process.exitCode = 1;
+  }
 var feed = await validateDiscovery();
 await fs9.mkdir("site", { recursive: true });
 await fs9.copyFile("public/discovery.json", "site/discovery.json");
-for (const name of ["title-research.json", "title-reviews.json"]) try {
-  await fs9.copyFile("public/" + name, "site/" + name);
-} catch (e) {
-  if (e.code !== "ENOENT") throw e;
-}
+for (const name of ["title-research.json", "title-reviews.json"])
+  try {
+    await fs9.copyFile("public/" + name, "site/" + name);
+  } catch (e) {
+    if (e.code !== "ENOENT") throw e;
+  }
 await fs9.writeFile("site/.nojekyll", "");
-await fs9.writeFile("site/index.html", `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>\uC6B0\uD0C0\uB118\uBC84 \uB370\uC774\uD130</title><h1>\uC6B0\uD0C0\uB118\uBC84 \uACF5\uAC1C \uB370\uC774\uD130</h1><p>TJ \uC2E0\uADDC \uC77C\uBCF8\uACE1\xB7JPOP TOP100 \uBA54\uD0C0\uB370\uC774\uD130\uB97C \uC81C\uACF5\uD569\uB2C8\uB2E4. TJ\uBBF8\uB514\uC5B4 \uACF5\uC2DD \uC11C\uBE44\uC2A4\uAC00 \uC544\uB2D9\uB2C8\uB2E4.</p><p>\uB85C\uADF8\uC778\xB7\uAC1C\uC778\uC815\uBCF4 \uC218\uC9D1\xB7\uACB0\uC81C\xB7\uC74C\uC6D0\xB7\uAC00\uC0AC\uB294 \uC81C\uACF5\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.</p><p><a href="discovery.json">\uCD5C\uC2E0 \uAC80\uC99D \uBAA9\uB85D JSON</a></p><p>\uD55C\uAD6D \uC2DC\uAC04 \uD558\uB8E8${DISCOVERY_REFRESH_HOURS.length}\uD68C \uAC31\uC2E0 \uC608\uC57D. \uC81C\uACF5\uC0AC \uAC31\uC2E0 \uC2DC\uC810 \uBC0F \uC790\uB3D9 \uC2E4\uD589 \uC9C0\uC5F0\uC5D0 \uB530\uB77C \uBC18\uC601 \uC2DC\uAC01\uC740 \uB2EC\uB77C\uC9C8 \uC218 \uC788\uC2B5\uB2C8\uB2E4.</p></html>`);
-var keep = /* @__PURE__ */ new Set(["data/discovery/snapshot.json", "public/discovery.json", "data/discovery/classification.json", "data/discovery/request-state.json", "data/discovery/last-run.json", "data/discovery/title-research-state.json", "data/discovery/title-research-report.json", "public/title-research.json", "public/title-reviews.json"]);
-for (const song of discoverySongs(feed)) keep.add("data/evidence/" + song.registrations.tj.evidenceFile);
-for (const list of [feed.monthly, feed.top100]) if (list?.entries.length) keep.add("data/discovery/history/" + list.entries[0].song.registrations.tj.evidenceFile);
+await fs9.writeFile(
+  "site/index.html",
+  `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>\uC6B0\uD0C0\uB118\uBC84 \uB370\uC774\uD130</title><h1>\uC6B0\uD0C0\uB118\uBC84 \uACF5\uAC1C \uB370\uC774\uD130</h1><p>TJ \uC2E0\uADDC \uC77C\uBCF8\uACE1\xB7JPOP TOP100 \uBA54\uD0C0\uB370\uC774\uD130\uB97C \uC81C\uACF5\uD569\uB2C8\uB2E4. TJ\uBBF8\uB514\uC5B4 \uACF5\uC2DD \uC11C\uBE44\uC2A4\uAC00 \uC544\uB2D9\uB2C8\uB2E4.</p><p>\uB85C\uADF8\uC778\xB7\uAC1C\uC778\uC815\uBCF4 \uC218\uC9D1\xB7\uACB0\uC81C\xB7\uC74C\uC6D0\xB7\uAC00\uC0AC\uB294 \uC81C\uACF5\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.</p><p><a href="discovery.json">\uCD5C\uC2E0 \uAC80\uC99D \uBAA9\uB85D JSON</a></p><p>\uD55C\uAD6D \uC2DC\uAC04 \uD558\uB8E8${DISCOVERY_REFRESH_HOURS.length}\uD68C \uAC31\uC2E0 \uC608\uC57D. \uC81C\uACF5\uC0AC \uAC31\uC2E0 \uC2DC\uC810 \uBC0F \uC790\uB3D9 \uC2E4\uD589 \uC9C0\uC5F0\uC5D0 \uB530\uB77C \uBC18\uC601 \uC2DC\uAC01\uC740 \uB2EC\uB77C\uC9C8 \uC218 \uC788\uC2B5\uB2C8\uB2E4.</p></html>`
+);
+var keep = /* @__PURE__ */ new Set([
+  "data/discovery/snapshot.json",
+  "public/discovery.json",
+  "data/discovery/classification.json",
+  "data/discovery/request-state.json",
+  "data/discovery/last-run.json",
+  "data/discovery/title-research-state.json",
+  "data/discovery/title-research-report.json",
+  "public/title-research.json",
+  "public/title-reviews.json"
+]);
+for (const song of discoverySongs(feed))
+  keep.add("data/evidence/" + song.registrations.tj.evidenceFile);
+for (const list of [feed.monthly, feed.top100])
+  if (list?.entries.length)
+    keep.add("data/discovery/history/" + list.entries[0].song.registrations.tj.evidenceFile);
 var files = {};
 for (const name of keep) {
   if (!allowed(name)) throw Error("Unexpected output state path");
   try {
     files[name] = JSON.parse(await fs9.readFile(name, "utf8"));
   } catch (error) {
-    if (error.code === "ENOENT" && (["data/discovery/request-state.json", "data/discovery/last-run.json"].includes(name) || name.includes("title-research") || name === "public/title-reviews.json")) continue;
+    if (error.code === "ENOENT" && (["data/discovery/request-state.json", "data/discovery/last-run.json"].includes(name) || name.includes("title-research") || name === "public/title-reviews.json"))
+      continue;
     throw error;
   }
 }
 await fs9.writeFile("state.json.gz", gzipSync(Buffer.from(JSON.stringify(files)), { level: 9 }));
-console.log(JSON.stringify({ siteReady: true, month: feed.monthly?.month, monthly: feed.monthly?.entries.length, top100: feed.top100?.entries.length, errors: feed.errors.length }));
+console.log(
+  JSON.stringify({
+    siteReady: true,
+    month: feed.monthly?.month,
+    monthly: feed.monthly?.entries.length,
+    top100: feed.top100?.entries.length,
+    errors: feed.errors.length
+  })
+);

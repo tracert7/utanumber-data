@@ -3,14 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
+    "test": "node cloud-self-test.mjs",
     "refresh": "node cloud-self-test.mjs && node refresh.mjs",
     "check": "node refresh.mjs --check",
-    "test": "node cloud-self-test.mjs"
+    "monitor": "node monitor.mjs"
   },
   "dependencies": {
-    "cheerio": "1.1.2",
+    "cheerio": "1.2.0",
     "robots-parser": "3.0.1",
-    "zod": "3.25.76"
+    "zod": "4.6.7"
   }
 }

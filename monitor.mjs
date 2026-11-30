@@ -1,75 +1,109 @@
-// Generated UtaNumber cloud title-policy repair 2026-11-20. See cloud-build.json.
-
 // deploy/cloud-health-entry.ts
 import fs from "node:fs/promises";
 
 // src/discovery.ts
 import { z as z2 } from "zod";
 
+// src/data-limits.ts
+var DATA_LIMITS = {
+  catalogBytes: 32 * 1024 * 1024,
+  discoveryBytes: 8 * 1024 * 1024,
+  providerBytes: 4 * 1024 * 1024,
+  sourceBytes: 2e6,
+  songs: 2e4,
+  monthlySongs: 2e3,
+  aliasesPerSong: 100,
+  textLength: 2e3,
+  urlLength: 4096,
+  idLength: 256,
+  savedBytes: 2 * 1024 * 1024
+};
+
 // src/domain.ts
 import { z } from "zod";
 var companies = ["tj", "ky"];
 var normalize = (s) => s.normalize("NFKC").toLocaleLowerCase("en-US").replace(/[\p{Z}\s\p{P}]/gu, "");
-var timestamp = z.string().datetime();
-var source = z.string().url().refine((s) => {
-  const u = new URL(s);
-  return u.protocol === "https:" && ["www.tjmedia.com", "tjmedia.com", "kysing.kr"].includes(u.hostname);
+var timestamp = z.string().max(DATA_LIMITS.textLength).datetime();
+var source = z.string().max(DATA_LIMITS.urlLength).url().refine((s) => {
+  try {
+    const u = new URL(s);
+    return !u.username && !u.password && ["https://www.tjmedia.com", "https://tjmedia.com", "https://kysing.kr"].includes(u.origin);
+  } catch {
+    return false;
+  }
 }, "TJ \uB610\uB294 KYSing \uACF5\uC2DD HTTPS \uCD9C\uCC98\uB9CC \uD5C8\uC6A9");
 var aliasSchema = z.object({
-  text: z.string().trim().min(1),
+  text: z.string().max(DATA_LIMITS.textLength).trim().min(1),
   field: z.enum(["title", "artist"]),
   kind: z.enum(["reviewed", "generated"]),
-  reviewer: z.string().optional(),
-  generator: z.string().optional(),
+  reviewer: z.string().max(DATA_LIMITS.textLength).optional(),
+  generator: z.string().max(DATA_LIMITS.textLength).optional(),
   sourceUrl: source.optional(),
   sourcePage: z.number().int().positive().optional()
 }).strict().superRefine((a, ctx) => {
-  if (a.kind === "reviewed" && !a.reviewer) ctx.addIssue({ code: "custom", message: "\uAC80\uC218\uC790 \uD544\uC694" });
-  if (a.kind === "generated" && !a.generator) ctx.addIssue({ code: "custom", message: "\uC0DD\uC131 \uBC29\uC2DD \uD544\uC694" });
+  if (a.kind === "reviewed" && !a.reviewer)
+    ctx.addIssue({ code: "custom", message: "\uAC80\uC218\uC790 \uD544\uC694" });
+  if (a.kind === "generated" && !a.generator)
+    ctx.addIssue({ code: "custom", message: "\uC0DD\uC131 \uBC29\uC2DD \uD544\uC694" });
 });
 var registrationSchema = z.object({
   status: z.enum(["registered", "unregistered", "pending"]),
-  number: z.string().regex(/^\d{1,7}$/).optional(),
+  number: z.string().max(DATA_LIMITS.textLength).regex(/^\d{1,7}$/).optional(),
   sourceUrl: source.optional(),
   checkedAt: timestamp.optional(),
-  evidenceFile: z.string().regex(/^[a-zA-Z0-9_\-\p{L}]+\.json$/u).optional(),
-  sourceTitle: z.string().optional(),
-  sourceArtist: z.string().optional(),
-  absenceReason: z.string().optional(),
+  evidenceFile: z.string().max(DATA_LIMITS.textLength).regex(/^[a-zA-Z0-9_\-\p{L}]+\.json$/u).optional(),
+  sourceTitle: z.string().max(DATA_LIMITS.textLength).optional(),
+  sourceArtist: z.string().max(DATA_LIMITS.textLength).optional(),
+  absenceReason: z.string().max(DATA_LIMITS.textLength).optional(),
   lastAttemptAt: timestamp.optional(),
-  lastError: z.string().optional()
+  lastError: z.string().max(DATA_LIMITS.textLength).optional()
 }).strict().superRefine((r, ctx) => {
   const issue = (message) => ctx.addIssue({ code: "custom", message });
-  if (r.status === "registered" && (!r.number || !r.sourceTitle || !r.sourceArtist)) issue("\uB4F1\uB85D \uBC88\uD638\uC640 \uACF5\uC2DD \uC81C\uBAA9\xB7\uAC00\uC218 \uD544\uC694");
+  if (r.status === "registered" && (!r.number || !r.sourceTitle || !r.sourceArtist))
+    issue("\uB4F1\uB85D \uBC88\uD638\uC640 \uACF5\uC2DD \uC81C\uBAA9\xB7\uAC00\uC218 \uD544\uC694");
   if (r.status !== "registered" && r.number) issue("\uBBF8\uB4F1\uB85D/\uD655\uC778 \uC911\uC5D0 \uBC88\uD638 \uAE08\uC9C0");
-  if (r.status !== "pending" && (!r.sourceUrl || !r.checkedAt || !r.evidenceFile)) issue("\uD655\uC815 \uC0C1\uD0DC\uB294 \uACF5\uC2DD \uCD9C\uCC98\xB7\uD655\uC778 \uC2DC\uAC01\xB7\uC99D\uAC70 \uD544\uC694");
-  if (r.status === "unregistered" && !r.absenceReason) issue("\uBBF8\uB4F1\uB85D\uC740 \uC644\uC804\uD55C \uC870\uD68C \uBC94\uC704\uC640 \uAC80\uC218 \uADFC\uAC70 \uD544\uC694");
+  if (r.status !== "pending" && (!r.sourceUrl || !r.checkedAt || !r.evidenceFile))
+    issue("\uD655\uC815 \uC0C1\uD0DC\uB294 \uACF5\uC2DD \uCD9C\uCC98\xB7\uD655\uC778 \uC2DC\uAC01\xB7\uC99D\uAC70 \uD544\uC694");
+  if (r.status === "unregistered" && !r.absenceReason)
+    issue("\uBBF8\uB4F1\uB85D\uC740 \uC644\uC804\uD55C \uC870\uD68C \uBC94\uC704\uC640 \uAC80\uC218 \uADFC\uAC70 \uD544\uC694");
 });
 var songSchema = z.object({
-  id: z.string().regex(/^[a-z0-9-]+$/),
-  workId: z.string().min(1),
-  artistId: z.string().min(1),
-  titleKo: z.string().min(1),
-  artistKo: z.string().min(1),
-  titleOriginal: z.string().min(1),
-  artistOriginal: z.string().min(1),
-  version: z.string().min(1),
-  aliases: z.array(aliasSchema),
-  titleMeaningKo: z.object({ text: z.string().min(1), kind: z.enum(["editorial-literal", "proper-name"]), reviewer: z.string().min(1) }).strict().optional(),
-  localization: z.object({ title: z.enum(["reviewed", "official-reading", "generated", "pending"]), artist: z.enum(["reviewed", "official-reading", "generated", "pending"]) }).strict().optional(),
+  id: z.string().max(DATA_LIMITS.idLength).regex(/^[a-z0-9-]+$/),
+  workId: z.string().max(DATA_LIMITS.textLength).min(1),
+  artistId: z.string().max(DATA_LIMITS.textLength).min(1),
+  titleKo: z.string().max(DATA_LIMITS.textLength).min(1),
+  artistKo: z.string().max(DATA_LIMITS.textLength).min(1),
+  titleOriginal: z.string().max(DATA_LIMITS.textLength).min(1),
+  artistOriginal: z.string().max(DATA_LIMITS.textLength).min(1),
+  version: z.string().max(DATA_LIMITS.textLength).min(1),
+  aliases: z.array(aliasSchema).max(DATA_LIMITS.aliasesPerSong),
+  titleMeaningKo: z.object({
+    text: z.string().max(DATA_LIMITS.textLength).min(1),
+    kind: z.enum(["editorial-literal", "proper-name"]),
+    reviewer: z.string().max(DATA_LIMITS.textLength).min(1)
+  }).strict().optional(),
+  localization: z.object({
+    title: z.enum(["reviewed", "official-reading", "generated", "pending"]),
+    artist: z.enum(["reviewed", "official-reading", "generated", "pending"])
+  }).strict().optional(),
   registrations: z.object({ tj: registrationSchema, ky: registrationSchema }).strict()
 }).strict();
 var catalogBaseSchema = z.object({
   schemaVersion: z.literal(1),
   revision: timestamp,
-  coverage: z.object({ scope: z.enum(["verified-pilot", "official-web-snapshot"]), notice: z.string(), totalUniverse: z.null() }).strict(),
-  songs: z.array(songSchema)
+  coverage: z.object({
+    scope: z.enum(["verified-pilot", "official-web-snapshot"]),
+    notice: z.string().max(DATA_LIMITS.textLength),
+    totalUniverse: z.null()
+  }).strict(),
+  songs: z.array(songSchema).max(DATA_LIMITS.songs)
 }).strict();
 function validateCatalog(c, ctx) {
   const ids = /* @__PURE__ */ new Set(), numbers = /* @__PURE__ */ new Set(), identities = /* @__PURE__ */ new Set();
   for (const s of c.songs) {
     const identity = [s.workId, s.artistId, normalize(s.version)].join("|");
-    if (ids.has(s.id) || identities.has(identity)) ctx.addIssue({ code: "custom", message: `\uC911\uBCF5 \uACE1/\uBC84\uC804 ${s.id}` });
+    if (ids.has(s.id) || identities.has(identity))
+      ctx.addIssue({ code: "custom", message: `\uC911\uBCF5 \uACE1/\uBC84\uC804 ${s.id}` });
     ids.add(s.id);
     identities.add(identity);
     const aliases = /* @__PURE__ */ new Set();
@@ -81,7 +115,8 @@ function validateCatalog(c, ctx) {
     for (const company of companies) {
       const r = s.registrations[company];
       if (!r) continue;
-      if (r.sourceUrl && company === "ky" !== (new URL(r.sourceUrl).hostname === "kysing.kr")) ctx.addIssue({ code: "custom", message: "\uD68C\uC0AC\uC640 \uCD9C\uCC98 \uBD88\uC77C\uCE58" });
+      if (r.sourceUrl && company === "ky" !== (new URL(r.sourceUrl).hostname === "kysing.kr"))
+        ctx.addIssue({ code: "custom", message: "\uD68C\uC0AC\uC640 \uCD9C\uCC98 \uBD88\uC77C\uCE58" });
       if (r.number) {
         const k = company + ":" + r.number;
         if (numbers.has(k)) ctx.addIssue({ code: "custom", message: `\uD68C\uC0AC\uBCC4 \uBC88\uD638 \uC911\uBCF5 ${k}` });
@@ -91,8 +126,10 @@ function validateCatalog(c, ctx) {
   }
 }
 var catalogSchema = catalogBaseSchema.superRefine(validateCatalog);
-var tjSongSchema = songSchema.extend({ registrations: z.object({ tj: registrationSchema }).strict() });
-var tjCatalogSchema = catalogBaseSchema.extend({ songs: z.array(tjSongSchema) }).superRefine(validateCatalog);
+var tjSongSchema = songSchema.extend({
+  registrations: z.object({ tj: registrationSchema }).strict()
+});
+var tjCatalogSchema = catalogBaseSchema.extend({ songs: z.array(tjSongSchema).max(DATA_LIMITS.songs) }).superRefine(validateCatalog);
 
 // data/researched-titles.ko.json
 var researched_titles_ko_default = {
@@ -97318,6 +97355,42 @@ var discovery_researched_titles_ko_default = {
           note: "\uC6D0\uC81C\xB7\uAC00\uC218\xB7\uACE1 \uBC84\uC804\uC744 \uB300\uC870\uD55C \uD55C\uAD6D\uC5B4 \uC81C\uBAA9 \uD45C\uAE30. \uAC00\uC0AC\xB7\uD0C0\uC0AC \uBC88\uD638 \uBBF8\uBCF4\uAD00. TJ \uB4F1\uB85D \uC815\uBCF4\uB294 \uACF5\uC2DD \uC218\uC9D1 \uC99D\uAC70\uB97C \uADF8\uB300\uB85C \uC720\uC9C0."
         }
       ]
+    },
+    {
+      songId: "tj-90240",
+      number: "90240",
+      titleOriginal: "\u96F2\u3092\u629C\u3051\u98A8\u4E0B\u3078\u79C1\u3060\u3051(TV\u30A2\u30CB\u30E1 '\u85AC\u5C4B\u306E\u3072\u3068\u308A\u3054\u3068' OP)",
+      artistOriginal: "\u30E8\u30EB\u30B7\u30AB",
+      artistKo: "\uC694\uB8E8\uC2DC\uCE74",
+      displayTitle: "\uAD6C\uB984\uC744 \uBE60\uC838\uB098\uC640 \uBC14\uB78C\uC774 \uD5A5\uD558\uB294 \uCABD\uC73C\uB85C \uB098\uB9CC\uC774",
+      subtitle: null,
+      aliases: [],
+      sources: [
+        {
+          publisher: "\uC9F1\uC9F1\uC774\uC758 \uC9F1\uC9F1\uD55C \uC77C\uC0C1",
+          url: "https://j-pop-playlist.tistory.com/1731",
+          checkedOn: "2026-11-30",
+          note: "\uC6D0\uC81C\xB7\uAC00\uC218\xB7\uACF5\uC2DD \uB4F1\uB85D \uBC84\uC804 \uB300\uC870. \uC81C\uBAA9/\uAC00\uC218 \uBA54\uD0C0\uB370\uC774\uD130\uB9CC \uC0AC\uC6A9\uD558\uBA70 \uBC88\uD638\uB294 TJ \uACF5\uC2DD \uC99D\uAC70\uB97C \uC720\uC9C0. \uCD9C\uCC98 \uC81C\uBAA9 \uD574\uC2DC 9105b32e31ea035c5e7a6ce6fe76bd003dde6de2c885963059231348e8cffd4c"
+        }
+      ]
+    },
+    {
+      songId: "tj-90232",
+      number: "90232",
+      titleOriginal: "\u5171\u72AF",
+      artistOriginal: "Mrs. GREEN APPLE",
+      artistKo: "\uBBF8\uC138\uC2A4 \uADF8\uB9B0 \uC560\uD50C",
+      displayTitle: "\uACF5\uBC94",
+      subtitle: null,
+      aliases: [],
+      sources: [
+        {
+          publisher: "\uC9F1\uC9F1\uC774\uC758 \uC9F1\uC9F1\uD55C \uC77C\uC0C1",
+          url: "https://j-pop-playlist.tistory.com/110",
+          checkedOn: "2026-11-30",
+          note: "\uC6D0\uC81C\xB7\uAC00\uC218\xB7\uACF5\uC2DD \uB4F1\uB85D \uBC84\uC804 \uB300\uC870. \uC81C\uBAA9/\uAC00\uC218 \uBA54\uD0C0\uB370\uC774\uD130\uB9CC \uC0AC\uC6A9\uD558\uBA70 \uBC88\uD638\uB294 TJ \uACF5\uC2DD \uC99D\uAC70\uB97C \uC720\uC9C0. \uCD9C\uCC98 \uC81C\uBAA9 \uD574\uC2DC fa9d32ad567f5ca9e39b0795433acd57463d81df40e47c9758435191e01d20b4"
+        }
+      ]
     }
   ]
 };
@@ -97334,7 +97407,10 @@ function titleWithoutTieIn(text) {
       depth--;
       if (depth === 0) {
         const group = text.slice(start, i + 1);
-        if (!/\b(?:OST|OP\d*|ED\d*|CM|TVCM)\b|OFFICIAL SONG|WINTER SPECIAL|Character\s*Song|挿入歌|主題歌|テーマソング|プロジェクト[^)]*ソング|ヒプノシスマイク|NHK\d+(?:祭)?ソング|ウタ from ONE PIECE FILM RED|^[(（]蒼穹のファフナー RIGHT OF LEFT[)）]$/i.test(group)) output += group;
+        if (!/\b(?:OST|OP\d*|ED\d*|CM|TVCM)\b|OFFICIAL SONG|WINTER SPECIAL|Character\s*Song|挿入歌|主題歌|テーマソング|プロジェクト[^)]*ソング|ヒプノシスマイク|NHK\d+(?:祭)?ソング|ウタ from ONE PIECE FILM RED|^[(（]蒼穹のファフナー RIGHT OF LEFT[)）]$/i.test(
+          group
+        ))
+          output += group;
       }
     } else if (depth === 0) output += text[i];
   }
@@ -97343,26 +97419,62 @@ function titleWithoutTieIn(text) {
 }
 
 // src/researched-titles.ts
-var researchedTitles = [...researched_titles_ko_default.entries, ...edited_readings_ko_default.entries.filter((e) => !researched_titles_ko_default.entries.some((p) => p.songId === e.songId))];
-if (new Set(researchedTitles.map((e) => e.number)).size !== researchedTitles.length || new Set(researchedTitles.map((e) => e.songId)).size !== researchedTitles.length) throw Error("Duplicate researched song identity");
+var researchedTitles = [
+  ...researched_titles_ko_default.entries,
+  ...edited_readings_ko_default.entries.filter(
+    (e) => !researched_titles_ko_default.entries.some((p) => p.songId === e.songId)
+  )
+];
+if (new Set(researchedTitles.map((e) => e.number)).size !== researchedTitles.length || new Set(researchedTitles.map((e) => e.songId)).size !== researchedTitles.length)
+  throw Error("Duplicate researched song identity");
 var discoveryResearchedTitles = discovery_researched_titles_ko_default.entries;
 var allTitles = [...researchedTitles, ...discoveryResearchedTitles];
-if (new Set(allTitles.map((e) => e.number)).size !== allTitles.length) throw Error("Duplicate discovery/base title record");
+if (new Set(allTitles.map((e) => e.number)).size !== allTitles.length)
+  throw Error("Duplicate discovery/base title record");
 var byNumber = new Map(allTitles.map((entry) => [entry.number, entry]));
 
 // src/discovery.ts
 var stamp = z2.string().datetime();
 var date = z2.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-var official = z2.string().url().refine((value) => new URL(value).origin === "https://www.tjmedia.com");
+var official = z2.string().max(DATA_LIMITS.urlLength).url().refine((value) => {
+  try {
+    const url = new URL(value);
+    return !url.username && !url.password && url.origin === "https://www.tjmedia.com";
+  } catch {
+    return false;
+  }
+});
 var discoverySchema = z2.object({
   schemaVersion: z2.literal(1),
   updatedAt: stamp,
   lastAttemptAt: stamp,
-  archive: z2.array(tjSongSchema).default([]),
-  schedule: z2.object({ timezone: z2.literal("Asia/Seoul"), hours: z2.array(z2.number().int().min(0).max(23)) }).strict(),
-  monthly: z2.object({ month: z2.string().regex(/^\d{4}-\d{2}$/), checkedAt: stamp, sourceUrl: official, totalFetched: z2.number().int().nonnegative(), unclassifiedCount: z2.number().int().nonnegative(), entries: z2.array(z2.object({ song: tjSongSchema, addedOn: date }).strict()) }).strict().nullable(),
-  top100: z2.object({ startDate: date, endDate: date, checkedAt: stamp, sourceUrl: official, entries: z2.array(z2.object({ rank: z2.number().int().min(1).max(100), song: tjSongSchema }).strict()).length(100) }).strict().nullable(),
-  errors: z2.array(z2.object({ part: z2.enum(["monthly", "top100", "refresh"]), at: stamp, message: z2.string() }).strict())
+  archive: z2.array(tjSongSchema).max(DATA_LIMITS.songs).default([]),
+  schedule: z2.object({
+    timezone: z2.literal("Asia/Seoul"),
+    hours: z2.array(z2.number().int().min(0).max(23)).min(1).max(24)
+  }).strict(),
+  monthly: z2.object({
+    month: z2.string().regex(/^\d{4}-\d{2}$/),
+    checkedAt: stamp,
+    sourceUrl: official,
+    totalFetched: z2.number().int().nonnegative(),
+    unclassifiedCount: z2.number().int().nonnegative(),
+    entries: z2.array(z2.object({ song: tjSongSchema, addedOn: date }).strict()).max(DATA_LIMITS.monthlySongs)
+  }).strict().nullable(),
+  top100: z2.object({
+    startDate: date,
+    endDate: date,
+    checkedAt: stamp,
+    sourceUrl: official,
+    entries: z2.array(z2.object({ rank: z2.number().int().min(1).max(100), song: tjSongSchema }).strict()).length(100)
+  }).strict().nullable(),
+  errors: z2.array(
+    z2.object({
+      part: z2.enum(["monthly", "top100", "refresh"]),
+      at: stamp,
+      message: z2.string().max(DATA_LIMITS.textLength)
+    }).strict()
+  ).max(100)
 }).strict().superRefine((feed, ctx) => {
   const issue = (message) => ctx.addIssue({ code: "custom", message });
   const monthlyIds = /* @__PURE__ */ new Set();
@@ -97379,10 +97491,15 @@ var discoverySchema = z2.object({
   }
   if (feed.top100 && feed.top100.startDate > feed.top100.endDate) issue("Invalid chart period");
   const numbers = /* @__PURE__ */ new Map(), ids = /* @__PURE__ */ new Map();
-  for (const song of [...feed.archive, ...feed.monthly?.entries.map((e) => e.song) ?? [], ...feed.top100?.entries.map((e) => e.song) ?? []]) {
+  for (const song of [
+    ...feed.archive,
+    ...feed.monthly?.entries.map((e) => e.song) ?? [],
+    ...feed.top100?.entries.map((e) => e.song) ?? []
+  ]) {
     const number = song.registrations.tj.number;
     if (song.registrations.tj.status !== "registered") issue("Unverified discovery number");
-    if (numbers.has(number) && numbers.get(number) !== song.id || ids.has(song.id) && ids.get(song.id) !== number) issue("Discovery identity conflict");
+    if (numbers.has(number) && numbers.get(number) !== song.id || ids.has(song.id) && ids.get(song.id) !== number)
+      issue("Discovery identity conflict");
     numbers.set(number, song.id);
     ids.set(song.id, number);
   }
@@ -97391,24 +97508,104 @@ var staleDiscovery = (checkedAt, now = Date.now()) => now - Date.parse(checkedAt
 
 // scripts/lib/cloud-health.ts
 import { z as z3 } from "zod";
+
+// src/http.ts
+async function readBoundedText(response, maxBytes) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw new Error("Invalid response limit");
+  const declaredBytes = Number(response.headers.get("content-length"));
+  if (declaredBytes > maxBytes) {
+    await response.body?.cancel();
+    throw new Error("Response exceeds byte limit");
+  }
+  if (!response.body) throw new Error("Empty response body");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const parts = [];
+  let bytes = 0;
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      bytes += chunk.value.byteLength;
+      if (bytes > maxBytes) throw new Error("Response exceeds byte limit");
+      parts.push(decoder.decode(chunk.value, { stream: true }));
+    }
+    parts.push(decoder.decode());
+    return parts.join("");
+  } finally {
+    await reader.cancel().catch(() => void 0);
+    reader.releaseLock();
+  }
+}
+async function readBoundedJson(response, maxBytes) {
+  return JSON.parse(await readBoundedText(response, maxBytes));
+}
+
+// scripts/lib/cloud-health.ts
 var cloudEndpoint = "https://tracert7.github.io/utanumber-data/discovery.json";
 var titleResearchEndpoint = "https://tracert7.github.io/utanumber-data/title-research.json";
-var researchReport = z3.object({ schemaVersion: z3.literal(1), checkedAt: z3.string().datetime(), feedUpdatedAt: z3.string().datetime(), monthlyTotal: z3.number().int().nonnegative(), monthlyAnnotated: z3.number().int().nonnegative(), dynamicReviewed: z3.number().int().nonnegative(), alertAfterHours: z3.literal(24), pending: z3.array(z3.object({ songId: z3.string(), number: z3.string().regex(/^\d+$/), status: z3.string(), firstSeenAt: z3.string().datetime(), requiresKorean: z3.boolean() })), errors: z3.array(z3.string()), blockedSources: z3.array(z3.object({ source: z3.string(), status: z3.number(), at: z3.string().datetime() })) });
+var researchReport = z3.object({
+  schemaVersion: z3.literal(1),
+  checkedAt: z3.string().datetime(),
+  feedUpdatedAt: z3.string().datetime(),
+  monthlyTotal: z3.number().int().nonnegative(),
+  monthlyAnnotated: z3.number().int().nonnegative(),
+  dynamicReviewed: z3.number().int().nonnegative(),
+  alertAfterHours: z3.literal(24),
+  pending: z3.array(
+    z3.object({
+      songId: z3.string(),
+      number: z3.string().regex(/^\d+$/),
+      status: z3.string(),
+      firstSeenAt: z3.string().datetime(),
+      requiresKorean: z3.boolean()
+    })
+  ),
+  errors: z3.array(z3.string()),
+  blockedSources: z3.array(
+    z3.object({ source: z3.string(), status: z3.number(), at: z3.string().datetime() })
+  )
+});
 function inspectTitleResearch(input, feed, now = Date.now()) {
   const report2 = researchReport.parse(input), reasons = [];
   if (report2.feedUpdatedAt !== feed.updatedAt) reasons.push("title-research-feed-mismatch");
   if (staleDiscovery(report2.checkedAt, now)) reasons.push("stale-title-research");
   if (Date.parse(report2.checkedAt) > now + 5 * 6e4) reasons.push("future-title-research");
-  const ids = new Map(feed.monthly?.entries.map((e) => [e.song.id, e.song.registrations.tj.number]) ?? []);
-  if (report2.monthlyTotal !== ids.size || report2.monthlyAnnotated + report2.pending.length !== ids.size || new Set(report2.pending.map((p) => p.songId)).size !== report2.pending.length || report2.pending.some((p) => ids.get(p.songId) !== p.number)) reasons.push("invalid-title-research-coverage");
-  const annotated = (song) => [song.localization?.title === "reviewed" || song.localization?.title === "official-reading" ? song.titleKo : "", ...song.aliases.filter((a) => a.field === "title" && a.kind === "reviewed").map((a) => a.text)].some((t) => /[가-힣]/.test(t) && !containsJapanese(t));
-  const missing = (feed.monthly?.entries ?? []).filter((e) => containsJapanese(titleWithoutTieIn(e.song.titleOriginal)) && !annotated(e.song));
-  if (missing.some((e) => !report2.pending.some((p) => p.songId === e.song.id && p.requiresKorean)) || report2.pending.some((p) => Date.parse(p.firstSeenAt) > Date.parse(report2.checkedAt) || p.requiresKorean !== containsJapanese(titleWithoutTieIn(feed.monthly.entries.find((e) => e.song.id === p.songId)?.song.titleOriginal ?? "")))) reasons.push("invalid-title-research-coverage");
+  const ids = new Map(
+    feed.monthly?.entries.map((e) => [e.song.id, e.song.registrations.tj.number]) ?? []
+  );
+  if (report2.monthlyTotal !== ids.size || report2.monthlyAnnotated + report2.pending.length !== ids.size || new Set(report2.pending.map((p) => p.songId)).size !== report2.pending.length || report2.pending.some((p) => ids.get(p.songId) !== p.number))
+    reasons.push("invalid-title-research-coverage");
+  const annotated = (song) => [
+    song.localization?.title === "reviewed" || song.localization?.title === "official-reading" ? song.titleKo : "",
+    ...song.aliases.filter((a) => a.field === "title" && a.kind === "reviewed").map((a) => a.text)
+  ].some((t) => /[가-힣]/.test(t) && !containsJapanese(t));
+  const missing = (feed.monthly?.entries ?? []).filter(
+    (e) => containsJapanese(titleWithoutTieIn(e.song.titleOriginal)) && !annotated(e.song)
+  );
+  if (missing.some((e) => !report2.pending.some((p) => p.songId === e.song.id && p.requiresKorean)) || report2.pending.some(
+    (p) => Date.parse(p.firstSeenAt) > Date.parse(report2.checkedAt) || p.requiresKorean !== containsJapanese(
+      titleWithoutTieIn(
+        feed.monthly.entries.find((e) => e.song.id === p.songId)?.song.titleOriginal ?? ""
+      )
+    )
+  ))
+    reasons.push("invalid-title-research-coverage");
   const required = report2.pending.filter((p) => p.requiresKorean), overdue = required.filter((p) => now - Date.parse(p.firstSeenAt) > 24 * 36e5);
   if (overdue.length) reasons.push("unresolved-monthly-korean");
-  if (report2.errors.some((e) => e.startsWith("research-state-error:"))) reasons.push("title-research-state-error");
+  if (report2.errors.some((e) => e.startsWith("research-state-error:")))
+    reasons.push("title-research-state-error");
   if (required.length && report2.blockedSources.length) reasons.push("title-source-access-blocked");
-  return { reasons, titleResearch: { monthlyAnnotated: report2.monthlyAnnotated, pending: report2.pending.length, overdue: overdue.length, dynamicReviewed: report2.dynamicReviewed, checkedAt: report2.checkedAt } };
+  return {
+    reasons,
+    titleResearch: {
+      monthlyAnnotated: report2.monthlyAnnotated,
+      pending: report2.pending.length,
+      overdue: overdue.length,
+      dynamicReviewed: report2.dynamicReviewed,
+      checkedAt: report2.checkedAt
+    }
+  };
 }
 function inspectCloudFeed(input, now = Date.now()) {
   const feed = discoverySchema.parse(input);
@@ -97444,14 +97641,23 @@ async function checkCloud(options = {}) {
   for (let attempts = 1; attempts <= 3; attempts++) {
     let response;
     try {
-      response = await fetcher(cloudEndpoint, { cache: "no-store", signal: AbortSignal.timeout(25e3) });
+      response = await fetcher(cloudEndpoint, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(25e3)
+      });
     } catch (error) {
       if (attempts < 3) {
         await wait(2e3 * attempts);
         continue;
       }
       const cause = error?.cause?.code;
-      return { ...base(), healthy: false, attempts, reasons: ["connection-failed"], transportError: cause ?? (error instanceof Error ? error.name : "UnknownError") };
+      return {
+        ...base(),
+        healthy: false,
+        attempts,
+        reasons: ["connection-failed"],
+        transportError: cause ?? (error instanceof Error ? error.name : "UnknownError")
+      };
     }
     if (!response.ok) {
       if (response.status >= 500 && attempts < 3) {
@@ -97461,25 +97667,48 @@ async function checkCloud(options = {}) {
       return { ...base(), healthy: false, attempts, reasons: [`http-${response.status}`] };
     }
     const reasons = [];
-    if (!response.headers.get("content-type")?.includes("application/json")) reasons.push("invalid-content-type");
-    if (response.headers.get("access-control-allow-origin") !== "*") reasons.push("missing-public-cors");
+    if (!response.headers.get("content-type")?.includes("application/json"))
+      reasons.push("invalid-content-type");
+    if (response.headers.get("access-control-allow-origin") !== "*")
+      reasons.push("missing-public-cors");
     try {
-      const input = await response.json(), inspected = inspectCloudFeed(input, now());
+      const input = await readBoundedJson(response, DATA_LIMITS.discoveryBytes), inspected = inspectCloudFeed(input, now());
       let titles;
-      if (options.titleResearch) try {
-        const titleResponse = await fetcher(titleResearchEndpoint, { cache: "no-store", signal: AbortSignal.timeout(2e4) });
-        if (!titleResponse.ok) reasons.push("title-research-http-" + titleResponse.status);
-        else if (!titleResponse.headers.get("content-type")?.includes("application/json") || titleResponse.headers.get("access-control-allow-origin") !== "*") reasons.push("invalid-title-research-response");
-        else {
-          titles = inspectTitleResearch(await titleResponse.json(), discoverySchema.parse(input), now());
-          reasons.push(...titles.reasons);
+      if (options.titleResearch)
+        try {
+          const titleResponse = await fetcher(titleResearchEndpoint, {
+            cache: "no-store",
+            signal: AbortSignal.timeout(2e4)
+          });
+          if (!titleResponse.ok) reasons.push("title-research-http-" + titleResponse.status);
+          else if (!titleResponse.headers.get("content-type")?.includes("application/json") || titleResponse.headers.get("access-control-allow-origin") !== "*")
+            reasons.push("invalid-title-research-response");
+          else {
+            titles = inspectTitleResearch(
+              await readBoundedJson(titleResponse, DATA_LIMITS.sourceBytes),
+              discoverySchema.parse(input),
+              now()
+            );
+            reasons.push(...titles.reasons);
+          }
+        } catch {
+          reasons.push("title-research-unavailable-or-invalid");
         }
-      } catch {
-        reasons.push("title-research-unavailable-or-invalid");
-      }
-      return { ...base(), ...inspected, ...titles ? { titleResearch: titles.titleResearch } : {}, attempts, healthy: inspected.healthy && !reasons.length, reasons: [...reasons, ...inspected.reasons] };
+      return {
+        ...base(),
+        ...inspected,
+        ...titles ? { titleResearch: titles.titleResearch } : {},
+        attempts,
+        healthy: inspected.healthy && !reasons.length,
+        reasons: [...reasons, ...inspected.reasons]
+      };
     } catch {
-      return { ...base(), healthy: false, attempts, reasons: [...reasons, "invalid-schema-or-json"] };
+      return {
+        ...base(),
+        healthy: false,
+        attempts,
+        reasons: [...reasons, "invalid-schema-or-json"]
+      };
     }
   }
   throw new Error("Unreachable retry state");
@@ -97490,21 +97719,24 @@ var report = await checkCloud({ titleResearch: true });
 await fs.mkdir(".health", { recursive: true });
 await fs.writeFile(".health/cloud-health.json", JSON.stringify(report, null, 2) + "\n");
 if (process.env.GITHUB_STEP_SUMMARY) {
-  await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, [
-    "# UtaNumber public data health",
-    "",
-    `- Result: ${report.healthy ? "PASS" : "FAIL"}`,
-    `- Checked: ${report.checkedAt}`,
-    `- Data updated: ${report.updatedAt ?? "unavailable"}`,
-    `- Monthly songs: ${report.monthly ?? "unavailable"}`,
-    `- JPOP TOP100: ${report.top100 ?? "unavailable"}`,
-    `- Monthly Korean titles: ${report.titleResearch?.monthlyAnnotated ?? "unavailable"}`,
-    `- Korean research pending/overdue: ${report.titleResearch?.pending ?? "unavailable"}/${report.titleResearch?.overdue ?? "unavailable"}`,
-    `- Reasons: ${report.reasons.join(", ") || "none"}`,
-    "",
-    "Read-only public JSON check. No TJ collection or data publishing.",
-    ""
-  ].join("\n"));
+  await fs.appendFile(
+    process.env.GITHUB_STEP_SUMMARY,
+    [
+      "# UtaNumber public data health",
+      "",
+      `- Result: ${report.healthy ? "PASS" : "FAIL"}`,
+      `- Checked: ${report.checkedAt}`,
+      `- Data updated: ${report.updatedAt ?? "unavailable"}`,
+      `- Monthly songs: ${report.monthly ?? "unavailable"}`,
+      `- JPOP TOP100: ${report.top100 ?? "unavailable"}`,
+      `- Monthly Korean titles: ${report.titleResearch?.monthlyAnnotated ?? "unavailable"}`,
+      `- Korean research pending/overdue: ${report.titleResearch?.pending ?? "unavailable"}/${report.titleResearch?.overdue ?? "unavailable"}`,
+      `- Reasons: ${report.reasons.join(", ") || "none"}`,
+      "",
+      "Read-only public JSON check. No TJ collection or data publishing.",
+      ""
+    ].join("\n")
+  );
 }
 console.log(JSON.stringify(report, null, 2));
 if (!report.healthy) process.exitCode = 1;
