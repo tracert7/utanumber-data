@@ -151,6 +151,10 @@ jobs:
         env:
           EXPECTED_SITE_HASHES: ${{ needs.refresh.outputs.site_hashes }}
         run: node pages-delivery.mjs --verify-published
+      - name: Install locked health-check dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Automatically verify data health after publication
+        run: node monitor.mjs
       - name: Report source refresh failure after publishing fallback
         if: needs.refresh.outputs.refresh_outcome == 'failure'
         run: exit 1

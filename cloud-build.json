@@ -1,11 +1,11 @@
 {
   "build": "2026-11-30-slot-recovery",
-  "builtAt": "2026-11-30T11:08:23.369Z",
+  "builtAt": "2026-11-30T11:11:33.918Z",
   "catalogSongs": 6645,
   "statePolicy": "Offline test input only; never upload state.json.gz or overwrite server block records",
   "offlineState": {
-    "sha256": "e162c1cdd4e5377a4a627644107bcb947cb876cd9e16825a027cba65834721da",
-    "updatedAt": "2026-11-30T03:01:34.589Z"
+    "sha256": "74e035c1d84f48f0174a97a889bf128c13e9f9ce8047dedbb6312f99778b76f0",
+    "updatedAt": "2026-11-30T11:09:13.102Z"
   },
   "dependencies": {
     "cheerio": "1.2.0",
@@ -76,7 +76,7 @@
     },
     {
       "file": "deploy/cloud-workflow.yml",
-      "sha256": "b7fbca8c3701609403c4ce283b707284bf5c3daf9ae18e08448147cfc86ac4b1"
+      "sha256": "5dd2423d0d64b71bbdc72c8d537da7340238af38321fec9756b729df000468b1"
     },
     {
       "file": "deploy/pages-delivery-entry.ts",
@@ -286,7 +286,7 @@
     },
     {
       "file": ".github/workflows/refresh.yml",
-      "sha256": "b7fbca8c3701609403c4ce283b707284bf5c3daf9ae18e08448147cfc86ac4b1"
+      "sha256": "5dd2423d0d64b71bbdc72c8d537da7340238af38321fec9756b729df000468b1"
     },
     {
       "file": ".github/workflows/health.yml",
