@@ -1,11 +1,11 @@
 {
   "build": "2026-11-30-pages-delivery-title-recovery",
-  "builtAt": "2026-11-30T02:58:19.239Z",
+  "builtAt": "2026-11-30T03:06:14.717Z",
   "catalogSongs": 6645,
   "statePolicy": "Offline test input only; never upload state.json.gz or overwrite server block records",
   "offlineState": {
-    "sha256": "043b50979c379e851f0d23ab053bf87c5ec43654274546114badad7139c0d767",
-    "updatedAt": "2026-11-30T02:43:00.585Z"
+    "sha256": "e162c1cdd4e5377a4a627644107bcb947cb876cd9e16825a027cba65834721da",
+    "updatedAt": "2026-11-30T03:01:34.589Z"
   },
   "dependencies": {
     "cheerio": "1.2.0",
@@ -65,7 +65,7 @@
     },
     {
       "file": "deploy/cloud-health-workflow.yml",
-      "sha256": "9192f1ffcef8feed03ee7ef6683b931344b7d27e144e790d1afd5f849293359c"
+      "sha256": "5f55aac1d75c103d78ac6fe71ab90310f4f4f1c9d37c9b874208082afd8889a7"
     },
     {
       "file": "deploy/cloud-self-test.mjs",
@@ -263,7 +263,7 @@
     },
     {
       "file": ".github/workflows/health.yml",
-      "sha256": "9192f1ffcef8feed03ee7ef6683b931344b7d27e144e790d1afd5f849293359c"
+      "sha256": "5f55aac1d75c103d78ac6fe71ab90310f4f4f1c9d37c9b874208082afd8889a7"
     }
   ]
 }

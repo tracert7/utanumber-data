@@ -7,9 +7,8 @@ on:
     workflows: [Refresh and publish UtaNumber data]
     types: [completed]
     branches: [main]
-  push:
-    branches: [main]
-    paths: [monitor.mjs, .github/workflows/health.yml]
+# Code updates are checked after the refresh workflow publishes its new files.
+# A separate push check would race that publication and inspect the old snapshot.
 permissions:
   contents: read
 concurrency:
