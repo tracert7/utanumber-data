@@ -1,6 +1,6 @@
 {
   "build": "2026-11-30-slot-recovery",
-  "builtAt": "2026-11-30T11:06:01.734Z",
+  "builtAt": "2026-11-30T11:08:23.369Z",
   "catalogSongs": 6645,
   "statePolicy": "Offline test input only; never upload state.json.gz or overwrite server block records",
   "offlineState": {
@@ -96,7 +96,7 @@
     },
     {
       "file": "deploy/schedule-watchdog-workflow.yml",
-      "sha256": "cafe03714c6dada256d41772b7331411decf130b609bd1b39676cc347bf249ba"
+      "sha256": "dd20ff7c1c10f1ff977f6031499a4ddc1ec4b34c1250e106f6051417a53e0441"
     },
     {
       "file": "node_modules/entities/lib/esm/decode.js",
@@ -294,7 +294,7 @@
     },
     {
       "file": ".github/workflows/recovery.yml",
-      "sha256": "cafe03714c6dada256d41772b7331411decf130b609bd1b39676cc347bf249ba"
+      "sha256": "dd20ff7c1c10f1ff977f6031499a4ddc1ec4b34c1250e106f6051417a53e0441"
     }
   ]
 }
