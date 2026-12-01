@@ -97778,7 +97778,19 @@ async function readAvailableChart(client, day) {
     items = [];
   }
   if (items.length) return { ...current, items, availability: void 0 };
-  const completed = latestCompletedChartPeriod(unavailableCode ? day.slice(0, 7) + "-01" : day), fallback = await read(completed);
+  let completed = latestCompletedChartPeriod(day);
+  let fallback;
+  try {
+    fallback = await read(completed);
+  } catch (error) {
+    if (!unavailableCode || !(error instanceof TjResultError) || error.resultCode !== "98" || completed.startDate.slice(0, 7) !== day.slice(0, 7))
+      throw error;
+    fallback = [];
+  }
+  if (!fallback.length && unavailableCode && completed.startDate.slice(0, 7) === day.slice(0, 7)) {
+    completed = latestCompletedChartPeriod(day.slice(0, 7) + "-01");
+    fallback = await read(completed);
+  }
   if (!fallback.length)
     throw Error(
       "Official TOP100 not yet available for current or completed period; preserve last verified chart"

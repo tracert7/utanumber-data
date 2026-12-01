@@ -1,11 +1,11 @@
 {
-  "build": "month-start-2026-12-02",
-  "builtAt": "2026-12-01T15:40:38.769Z",
+  "build": "december-query-2026-12-02",
+  "builtAt": "2026-12-01T16:07:16.532Z",
   "catalogSongs": 6645,
   "statePolicy": "Offline test input only; never upload state.json.gz or overwrite server block records",
   "offlineState": {
-    "sha256": "deb3ed5ad3aa51259fa34d03952929c553cf8c11bdd5cc585d76d4f1a266dc76",
-    "updatedAt": "2026-11-30T23:39:48.445Z"
+    "sha256": "1e70d6236810ec15b997c62a12252e649384e7239a866f6f356eb91dd2332df3",
+    "updatedAt": "2026-12-01T15:43:19.816Z"
   },
   "dependencies": {
     "cheerio": "1.2.0",
@@ -192,7 +192,7 @@
     },
     {
       "file": "scripts/tj-response.ts",
-      "sha256": "b760aef9f98784cd9b8a4aae1e164146e454bb095d551d28e479e1928c18d990"
+      "sha256": "3e5d6eafff01481fb893694aec22192914b84fc96b8caf9fac159ab6626e8e3e"
     },
     {
       "file": "scripts/validate-discovery.ts",
@@ -242,7 +242,7 @@
   "outputs": [
     {
       "file": "refresh.mjs",
-      "sha256": "b1ae3b9e52eaa16548b7510c39a9220795f9a75259730830a0daf6e0a777b3ae"
+      "sha256": "9d2385e3de8b239d2fad501fa64610a47e371d5bdbfccae0d6c6d07b486b77f8"
     },
     {
       "file": "monitor.mjs",
