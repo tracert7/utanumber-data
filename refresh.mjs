@@ -97721,6 +97721,14 @@ import robotsParser from "robots-parser";
 import { load } from "cheerio";
 
 // scripts/tj-response.ts
+var TjResultError = class extends Error {
+  constructor(resultCode) {
+    super(`TJ response rejected (resultCode=${resultCode}); not an empty result`);
+    this.resultCode = resultCode;
+    this.name = "TjResultError";
+  }
+  resultCode;
+};
 function decodeTjPublicResponse(text) {
   let value;
   try {
@@ -97731,8 +97739,7 @@ function decodeTjPublicResponse(text) {
   const object = (input) => input !== null && typeof input === "object" && !Array.isArray(input);
   if (!object(value)) throw Error("Expected official JSON object");
   const code = String(value.resultCode ?? "missing"), safeCode = /^[a-zA-Z0-9_-]{1,20}$/.test(code) ? code : "invalid";
-  if (code !== "99")
-    throw Error(`TJ response rejected (resultCode=${safeCode}); no retry or access workaround`);
+  if (code !== "99") throw new TjResultError(safeCode);
   const data = value.resultData;
   if (!object(data)) throw Error("TJ response missing a valid total count");
   const count = data.itemsTotalCount;
@@ -97760,14 +97767,32 @@ async function readAvailableChart(client, day) {
     searchStartDate: period.startDate,
     searchEndDate: period.endDate
   });
-  const items = await read(current);
-  if (items.length) return { ...current, items };
-  const completed = latestCompletedChartPeriod(day), fallback = await read(completed);
+  let items;
+  let unavailableCode;
+  try {
+    items = await read(current);
+  } catch (error) {
+    if (!(error instanceof TjResultError) || error.resultCode !== "98" || Number(day.slice(-2)) > 3)
+      throw error;
+    unavailableCode = error.resultCode;
+    items = [];
+  }
+  if (items.length) return { ...current, items, availability: void 0 };
+  const completed = latestCompletedChartPeriod(unavailableCode ? day.slice(0, 7) + "-01" : day), fallback = await read(completed);
   if (!fallback.length)
     throw Error(
       "Official TOP100 not yet available for current or completed period; preserve last verified chart"
     );
-  return { ...completed, items: fallback };
+  return {
+    ...completed,
+    items: fallback,
+    availability: {
+      requestedStartDate: current.startDate,
+      requestedEndDate: current.endDate,
+      reason: unavailableCode ? "month-start-provider-98" : "successful-empty-current-period",
+      providerCode: unavailableCode ?? "99"
+    }
+  };
 }
 
 // src/http.ts
@@ -103245,6 +103270,7 @@ async function refreshDiscovery({ dryRun = false, now = /* @__PURE__ */ new Date
             searchStartDate: chart.startDate,
             searchEndDate: chart.endDate
           },
+          ...chart.availability ? { availability: chart.availability } : {},
           rows: rows2
         });
         await atomicJson("data/evidence/" + evidenceFile, {
@@ -103256,6 +103282,16 @@ async function refreshDiscovery({ dryRun = false, now = /* @__PURE__ */ new Date
           scope: "Official website anonymous JPOP chart query, strType=3, chartType=TOP; ranks in requested period",
           rows: rows2.map(({ number, title, artist }) => ({ number, title, artist }))
         });
+        if (chart.availability)
+          console.log(
+            JSON.stringify({
+              event: "chart-completed-period",
+              ...chart.availability,
+              startDate: chart.startDate,
+              endDate: chart.endDate,
+              checkedAt
+            })
+          );
         feed2.top100 = {
           startDate: chart.startDate,
           endDate: chart.endDate,

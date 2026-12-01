@@ -76,7 +76,7 @@ globalThis.fetch=async(input,options={})=>{
 };
 `;
 const notes = [];
-for (const mode of ['normal', 'title-research', 'monthly-failure', 'blocked']) {
+for (const mode of ['normal', 'zero-monthly', 'title-research', 'monthly-failure', 'blocked']) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'utanumber-cloud-fixture-'));
   try {
     const input = structuredClone(seed),
@@ -89,7 +89,53 @@ for (const mode of ['normal', 'title-research', 'monthly-failure', 'blocked']) {
       sources: {},
       cache: {},
     };
-    if (mode === 'title-research')
+    // A controlled real identity in offline fixtures, never derived from the
+    // changing monthly list or required to remain on the live TOP100.
+    const researchSong = {
+      id: 'fixture-research-90216',
+      workId: 'fixture-work-90216',
+      artistId: 'fixture-artist-marcy',
+      titleKo: 'アリカ',
+      artistKo: '마르시',
+      titleOriginal: 'アリカ',
+      artistOriginal: 'マルシィ',
+      version: '공식 등록곡',
+      aliases: [],
+      localization: { title: 'pending', artist: 'reviewed' },
+      registrations: {
+        tj: {
+          status: 'registered',
+          number: '90216',
+          sourceTitle: 'アリカ',
+          sourceArtist: 'マルシィ',
+          sourceUrl: 'https://www.tjmedia.com/chart/top100',
+          checkedAt: before.top100.checkedAt,
+          evidenceFile: 'offline-research-90216.json',
+        },
+      },
+    };
+    if (mode === 'zero-monthly')
+      for (const name of ['public/discovery.json', 'data/discovery/snapshot.json'])
+        saved[name].monthly = {
+          ...saved[name].monthly,
+          month: fixtureMonth,
+          totalFetched: 0,
+          unclassifiedCount: 0,
+          entries: [],
+        };
+    if (mode === 'title-research') {
+      input['data/catalog.json'].songs = input['data/catalog.json'].songs.filter(
+        (s) => s.registrations.tj.number !== '90216',
+      );
+      saved['data/evidence/offline-research-90216.json'] = {
+        company: 'tj',
+        query: 'offline fixture only',
+        url: researchSong.registrations.tj.sourceUrl,
+        checkedAt: researchSong.registrations.tj.checkedAt,
+        httpStatus: 200,
+        scope: 'Offline intercepted fixture',
+        rows: [{ number: '90216', title: 'アリカ', artist: 'マルシィ' }],
+      };
       for (const name of ['public/discovery.json', 'data/discovery/snapshot.json']) {
         const feed = saved[name];
         for (const s of [
@@ -105,7 +151,10 @@ for (const mode of ['normal', 'title-research', 'monthly-failure', 'blocked']) {
             s.aliases = [];
             s.localization.title = 'pending';
           }
+        feed.archive = feed.archive.filter((s) => s.registrations.tj.number !== '90216');
+        feed.archive.push(structuredClone(researchSong));
       }
+    }
     const chart = before.top100.entries.map((e) => ({
       pro: e.song.registrations.tj.number,
       indexTitle: e.song.titleOriginal,
@@ -116,12 +165,22 @@ for (const mode of ['normal', 'title-research', 'monthly-failure', 'blocked']) {
       pro: e.song.registrations.tj.number,
       indexTitle: e.song.titleOriginal,
       indexSong: e.song.artistOriginal,
-      publishdate: fixtureMonth + '-' + e.addedOn.slice(-2),
+      publishdate: fixtureMonth + '-01',
     }));
     const numbers = new Set(monthly.map((row) => row.pro));
     const extra = chart.find((row) => !numbers.has(row.pro));
     assert.ok(extra);
     monthly.push({ ...extra, publishdate: fixtureMonth + '-01' });
+    if (mode === 'title-research') {
+      const i = monthly.findIndex((row) => row.pro === '90216');
+      if (i >= 0) monthly.splice(i, 1);
+      monthly.push({
+        pro: '90216',
+        indexTitle: 'アリカ',
+        indexSong: 'マルシィ',
+        publishdate: fixtureMonth + '-01',
+      });
+    }
     // The old cloud code would inject this incompatible object. It must be ignored.
     const normalize = (s) =>
       s
@@ -142,7 +201,12 @@ for (const mode of ['normal', 'title-research', 'monthly-failure', 'blocked']) {
     const fixture = {
       mode,
       chart,
-      monthly: mode === 'monthly-failure' ? [{ ...monthly[0], publishdate: 'invalid' }] : monthly,
+      monthly:
+        mode === 'zero-monthly'
+          ? []
+          : mode === 'monthly-failure'
+            ? [{ ...monthly[0], publishdate: 'invalid' }]
+            : monthly,
     };
     await fs.writeFile(
       path.join(root, 'seed.json.gz'),
@@ -176,10 +240,10 @@ for (const mode of ['normal', 'title-research', 'monthly-failure', 'blocked']) {
     const feed = JSON.parse(await fs.readFile(path.join(root, 'public/discovery.json'), 'utf8'));
     const calls = JSON.parse(await fs.readFile(path.join(root, 'fixture-calls.json'), 'utf8'));
     assert.equal(feed.top100.entries.length, 100);
-    if (mode === 'normal' || mode === 'title-research') {
+    if (mode === 'normal' || mode === 'zero-monthly' || mode === 'title-research') {
       assert.equal(refreshed.status, 0, refreshed.stdout + refreshed.stderr);
       assert.equal(feed.errors.length, 0);
-      assert.equal(feed.monthly.entries.length, monthly.length);
+      assert.equal(feed.monthly.entries.length, mode === 'zero-monthly' ? 0 : monthly.length);
       assert.ok(Date.parse(feed.monthly.checkedAt) > Date.parse(before.monthly.checkedAt));
       assert.ok(Date.parse(feed.top100.checkedAt) >= Date.parse(before.top100.checkedAt));
       assert.deepEqual(feed.schedule.hours, [6, 10, 14, 18, 22]);
@@ -212,7 +276,12 @@ for (const mode of ['normal', 'title-research', 'monthly-failure', 'blocked']) {
       );
       assert.equal(health.healthy, true);
       if (mode === 'title-research') {
-        const song = feed.monthly.entries.find((e) => e.song.id === 'fixture-research-90216').song;
+        const entry = feed.monthly.entries.find((e) => e.song.id === 'fixture-research-90216');
+        assert.ok(
+          entry,
+          'Controlled title-research fixture must remain in the test monthly response',
+        );
+        const song = entry.song;
         assert.equal(song.titleKo, '있는 곳');
         assert.equal(song.registrations.tj.number, '90216');
         assert.equal(

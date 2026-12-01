@@ -1,11 +1,11 @@
 {
-  "build": "2026-11-30-slot-recovery",
-  "builtAt": "2026-11-30T11:11:33.918Z",
+  "build": "month-start-2026-12-02",
+  "builtAt": "2026-12-01T15:40:38.769Z",
   "catalogSongs": 6645,
   "statePolicy": "Offline test input only; never upload state.json.gz or overwrite server block records",
   "offlineState": {
-    "sha256": "74e035c1d84f48f0174a97a889bf128c13e9f9ce8047dedbb6312f99778b76f0",
-    "updatedAt": "2026-11-30T11:09:13.102Z"
+    "sha256": "deb3ed5ad3aa51259fa34d03952929c553cf8c11bdd5cc585d76d4f1a266dc76",
+    "updatedAt": "2026-11-30T23:39:48.445Z"
   },
   "dependencies": {
     "cheerio": "1.2.0",
@@ -72,11 +72,11 @@
     },
     {
       "file": "deploy/cloud-self-test.mjs",
-      "sha256": "bc8d8a945dbe4f5eaa57788173852d44b11b5cf22e1b1522c9dcc8bd4eeeb728"
+      "sha256": "827a524cd1a79a4a38ec1715cb9d0162e2cd7f5b0876553ad3af54d7a035180c"
     },
     {
       "file": "deploy/cloud-workflow.yml",
-      "sha256": "5dd2423d0d64b71bbdc72c8d537da7340238af38321fec9756b729df000468b1"
+      "sha256": "0440faeab7ab27e8743ee571894ea0e9871aa8802c45b22b969d5ac9613128b5"
     },
     {
       "file": "deploy/pages-delivery-entry.ts",
@@ -168,7 +168,7 @@
     },
     {
       "file": "scripts/refresh-discovery.ts",
-      "sha256": "da745643f02b1a174e8de759b49c92e8b37dfafd783952c7eeab2563a07b9071"
+      "sha256": "c230b196493a48ecb72a78b79ca9fddf15877569942a46b9824270b9fdafc16d"
     },
     {
       "file": "scripts/research-additional-blog-titles.ts",
@@ -192,7 +192,7 @@
     },
     {
       "file": "scripts/tj-response.ts",
-      "sha256": "1df7b1b0837625b42a3010aeb620c9128ff14fd7f67c52de81fc2687d1a7d4b5"
+      "sha256": "b760aef9f98784cd9b8a4aae1e164146e454bb095d551d28e479e1928c18d990"
     },
     {
       "file": "scripts/validate-discovery.ts",
@@ -242,7 +242,7 @@
   "outputs": [
     {
       "file": "refresh.mjs",
-      "sha256": "c7bc99d2e6cd7b95d1df9995183039f17797ea4083b77f3375b3eb7c21b425ea"
+      "sha256": "b1ae3b9e52eaa16548b7510c39a9220795f9a75259730830a0daf6e0a777b3ae"
     },
     {
       "file": "monitor.mjs",
@@ -254,7 +254,7 @@
     },
     {
       "file": "cloud-self-test.mjs",
-      "sha256": "bc8d8a945dbe4f5eaa57788173852d44b11b5cf22e1b1522c9dcc8bd4eeeb728"
+      "sha256": "827a524cd1a79a4a38ec1715cb9d0162e2cd7f5b0876553ad3af54d7a035180c"
     },
     {
       "file": "pages-delivery.mjs",
@@ -286,7 +286,7 @@
     },
     {
       "file": ".github/workflows/refresh.yml",
-      "sha256": "5dd2423d0d64b71bbdc72c8d537da7340238af38321fec9756b729df000468b1"
+      "sha256": "0440faeab7ab27e8743ee571894ea0e9871aa8802c45b22b969d5ac9613128b5"
     },
     {
       "file": ".github/workflows/health.yml",

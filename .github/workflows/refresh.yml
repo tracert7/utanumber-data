@@ -59,6 +59,8 @@ jobs:
         env:
           RECOVERY_SLOT: ${{ inputs.recovery_slot }}
         run: node refresh-slot.mjs
+      - name: Verify isolated fixtures before any provider collection
+        run: npm test
       - name: Refresh official metadata or restore validated state
         id: refresh
         continue-on-error: true
@@ -67,12 +69,12 @@ jobs:
           SKIP_COLLECTION: ${{ steps.slot.outputs.skip_collection }}
         run: |
           if [ "$PUBLISH_ONLY" = "true" ] || [ "$SKIP_COLLECTION" = "true" ]; then
-            npm test
             npm run check
           else
-            npm run refresh
+            node refresh.mjs
           fi
       - name: Align refresh schedule metadata
+        if: ${{ !cancelled() && hashFiles('site/discovery.json') != '' }}
         run: node align-refresh-schedule.mjs
       - name: Preserve validated state and any access-block record
         if: always()
@@ -87,6 +89,7 @@ jobs:
           fi
       - name: Record validated public file hashes
         id: hashes
+        if: ${{ !cancelled() && hashFiles('site/discovery.json') != '' }}
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs/promises';
@@ -102,12 +105,14 @@ jobs:
           NODE
       - name: Upload validated Pages artifact
         id: upload
+        if: ${{ !cancelled() && hashFiles('site/discovery.json') != '' }}
         uses: actions/upload-pages-artifact@v4
         with:
           path: site
           retention-days: 3
   deploy:
     needs: refresh
+    if: ${{ !cancelled() && needs.refresh.outputs.artifact_id != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
