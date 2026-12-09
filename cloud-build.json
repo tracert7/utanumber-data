@@ -1,11 +1,11 @@
 {
-  "build": "test-queue-isolation-candidate-2026-12-07",
-  "builtAt": "2026-12-07T12:35:20.778556+00:00",
+  "build": "december-title-reviews-2026-12-09",
+  "builtAt": "2026-12-09T12:51:42.514Z",
   "catalogSongs": 6645,
   "statePolicy": "Offline test input only; never upload state.json.gz or overwrite server block records",
   "offlineState": {
-    "sha256": "1e70d6236810ec15b997c62a12252e649384e7239a866f6f356eb91dd2332df3",
-    "updatedAt": "2026-12-01T15:43:19.816Z"
+    "sha256": "a2d2761af33405725828d6e33d390a049fd2d4f7f7c5a39beeadd4c298e6823d",
+    "updatedAt": "2026-12-09T11:52:04.338Z"
   },
   "dependencies": {
     "cheerio": "1.2.0",
@@ -36,7 +36,7 @@
     },
     {
       "file": "data/discovery-researched-titles.ko.json",
-      "sha256": "8d694f0e3feabb4c52482c783affb416721de44ea0d8cd6e340db42ed2f9cdb0"
+      "sha256": "27bb56bb7513db1dca8f1ab05fcb4c979601311e0ae59e365a383a2224471ebe"
     },
     {
       "file": "data/edited-readings.ko.json",
@@ -242,11 +242,11 @@
   "outputs": [
     {
       "file": "refresh.mjs",
-      "sha256": "9d2385e3de8b239d2fad501fa64610a47e371d5bdbfccae0d6c6d07b486b77f8"
+      "sha256": "3d8536af1860030e5171fec50f02555e1b1e0e9fd6b60aab32c676215255770b"
     },
     {
       "file": "monitor.mjs",
-      "sha256": "10560753099be73c16eac1215182a33650f95c37544eb5380d3ff85a1a495ebf"
+      "sha256": "44569138a46ef1568c8185fd9ad6f968f6df8e601af99fc92b2aa57bd7e96d18"
     },
     {
       "file": "seed.json.gz",
@@ -262,7 +262,7 @@
     },
     {
       "file": "schedule-watchdog.mjs",
-      "sha256": "96fc2af37ccbd47659e10ea72375021c8c45ced826ebff622a42039fc27429c5"
+      "sha256": "2e01137c61c877c78b9490e6af5a688409ebc75e1d3ad2ada5537d4fb8f296f9"
     },
     {
       "file": "refresh-slot.mjs",

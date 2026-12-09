@@ -96829,8 +96829,8 @@ var edited_readings_ko_default = {
 // data/discovery-researched-titles.ko.json
 var discovery_researched_titles_ko_default = {
   schemaVersion: 1,
-  reviewedOn: "2026-11-20",
-  scope: "\uAE30\uBCF8 6645\uACE1 \uBC16\uC758 \uC2E0\uACE1\xB7\uCC28\uD2B8 \uC544\uCE74\uC774\uBE0C 27\uACE1 (2026-11 \uC774\uBC88 \uB2EC \uC2E0\uACE1 19\uACE1 \uAC80\uC218 \uD3EC\uD568)",
+  reviewedOn: "2026-12-09",
+  scope: "\uAE30\uBCF8 \uAC80\uC0C9 \uBAA9\uB85D \uBC16\uC5D0\uC11C \uC2E0\uACE1\xB7\uCC28\uD2B8\uB85C \uD655\uC778\uD55C \uACE1\uC758 \uD55C\uAD6D\uC5B4 \uC81C\uBAA9 \uAC80\uC218 \uAE30\uB85D",
   entries: [
     {
       songId: "tj-90185",
@@ -97389,6 +97389,102 @@ var discovery_researched_titles_ko_default = {
           url: "https://j-pop-playlist.tistory.com/110",
           checkedOn: "2026-11-30",
           note: "\uC6D0\uC81C\xB7\uAC00\uC218\xB7\uACF5\uC2DD \uB4F1\uB85D \uBC84\uC804 \uB300\uC870. \uC81C\uBAA9/\uAC00\uC218 \uBA54\uD0C0\uB370\uC774\uD130\uB9CC \uC0AC\uC6A9\uD558\uBA70 \uBC88\uD638\uB294 TJ \uACF5\uC2DD \uC99D\uAC70\uB97C \uC720\uC9C0. \uCD9C\uCC98 \uC81C\uBAA9 \uD574\uC2DC fa9d32ad567f5ca9e39b0795433acd57463d81df40e47c9758435191e01d20b4"
+        }
+      ]
+    },
+    {
+      songId: "tj-90262",
+      number: "90262",
+      titleOriginal: "\u200B\u306A\u3093\u3067\u3082\u306A\u3044\u3088\u3001\u200B",
+      artistOriginal: "\u200B\u30DE\u30AB\u30ED\u30CB\u3048\u3093\u3074\u3064\u200B",
+      artistKo: "\uB9C8\uCE74\uB85C\uB2C8 \uC5D4\uD53C\uCE20",
+      displayTitle: "\uC544\uBB34\uAC83\uB3C4 \uC544\uB2C8\uC57C,",
+      subtitle: null,
+      aliases: [],
+      sources: [
+        {
+          publisher: "\uC9F1\uC9F1\uC774\uC758 \uC9F1\uC9F1\uD55C \uC77C\uC0C1",
+          url: "https://j-pop-playlist.tistory.com/394",
+          checkedOn: "2026-12-09",
+          note: "\uC6D0\uACE1 \uC81C\uBAA9\uC758 \uB9C8\uC9C0\uB9C9 \uC27C\uD45C\uB294 \uD55C\uAE00 \uD45C\uAE30\uC5D0\uC11C \uBC18\uAC01 \uC27C\uD45C\uB85C \uD45C\uC2DC\uD55C\uB2E4."
+        }
+      ]
+    },
+    {
+      songId: "tj-90261",
+      number: "90261",
+      titleOriginal: "\u200B\u54B2\u304D\u8A87\u308C(\u30C6\u30EC\u30D3\u5C0F\u8AAC '\u30D6\u30E9\u30C3\u30B5\u30E0' OST)\u200B",
+      artistOriginal: "\u200BYOASOBI",
+      artistKo: "\uC694\uC544\uC18C\uBE44",
+      displayTitle: "\uD65C\uC9DD \uD53C\uC5B4\uB77C",
+      subtitle: null,
+      aliases: [
+        "\uC0AC\uD0A4\uD638\uCF54\uB808"
+      ],
+      sources: [
+        {
+          publisher: "\uC9F1\uC9F1\uC774\uC758 \uC9F1\uC9F1\uD55C \uC77C\uC0C1",
+          url: "https://j-pop-playlist.tistory.com/1730",
+          checkedOn: "2026-12-09",
+          note: "\uC6D0\uC81C\uC640 \uAC00\uC218\uC5D0 \uB300\uC751\uD558\uB294 \uD55C\uAD6D\uC5B4 \uC81C\uBAA9."
+        },
+        {
+          publisher: "\uC77C\uAC04\uC2A4\uD3EC\uCE20",
+          url: "https://isplus.com/article/view/isp202610070094",
+          checkedOn: "2026-12-09",
+          note: "\uBE14\uB77C\uC12C \uC8FC\uC81C\uAC00\uC640 \uAD6D\uB0B4 \uBC1C\uB9E4 \uBCF4\uB3C4\uC758 \uB3C5\uC74C \uC0AC\uD0A4\uD638\uCF54\uB808 \uB300\uC870."
+        }
+      ]
+    },
+    {
+      songId: "tj-90260",
+      number: "90260",
+      titleOriginal: "\u200B\u30B0\u30EA\u30BA\u30EA\u30FC\u306B \u8972\u308F\u308C\u305F\u3089\u2661\u200B",
+      artistOriginal: "\u795E\u5BBF\u200B",
+      artistKo: "\uCE74\uBBF8\uC57C\uB3C4",
+      displayTitle: "\uADF8\uB9AC\uC990\uB9AC\uC5D0\uAC8C \uC2B5\uACA9\uB2F9\uD55C\uB2E4\uBA74\u2661",
+      subtitle: null,
+      aliases: [],
+      sources: [
+        {
+          publisher: "\uD2F0\uC2A4\uD1A0\uB9AC \xB7 shoshosho",
+          url: "https://shoshosho.tistory.com/26",
+          checkedOn: "2026-12-09",
+          note: "\uCE74\uBBF8\uC57C\uB3C4 \uC6D0\uACE1\uC758 \uD55C\uAD6D\uC5B4 \uD45C\uAE30\uC640 \uD558\uD2B8 \uAE30\uD638\uB97C \uB300\uC870\uD588\uB2E4."
+        }
+      ]
+    },
+    {
+      songId: "tj-90257",
+      number: "90257",
+      titleOriginal: "\u200B\u3042\u308A\u3075\u308C\u305F\u4E16\u754C\u306E\u679C\u3066\u306B",
+      artistOriginal: "\u200BYAO",
+      displayTitle: "\uD3C9\uBC94\uD55C \uC138\uACC4\uC758 \uB05D\uC5D0",
+      subtitle: null,
+      aliases: [],
+      sources: [
+        {
+          publisher: "\uD2B8\uB80C\uB4DC\uBE44\uC988",
+          url: "https://www.trendbiz.co.kr/news/articleView.html?idxno=19188",
+          checkedOn: "2026-12-09",
+          note: "YAO\uC758 \uD611\uC5C5\uACE1 \uBCF4\uB3C4\uC5D0\uC11C \uC6D0\uC81C \uBC14\uB85C \uB4A4\uC5D0 \uBCD1\uAE30\uB41C \uD55C\uAD6D\uC5B4 \uD45C\uAE30."
+        }
+      ]
+    },
+    {
+      songId: "tj-90255",
+      number: "90255",
+      titleOriginal: "\u200B\u30C6\u30AA",
+      artistOriginal: "Omoi(Feat.\u521D\u97F3\u30DF\u30AF)",
+      displayTitle: "\uD14C\uC624",
+      subtitle: null,
+      aliases: [],
+      sources: [
+        {
+          publisher: "\uBCF4\uCE74\uB85C \uAC00\uC0AC \uC704\uD0A4",
+          url: "https://vocaro.wikidot.com/teo",
+          checkedOn: "2026-12-09",
+          note: "\uC6D0\uC81C \u30C6\u30AA, \uC791\uC0AC\xB7\uC791\uACE1 Omoi, \uBCF4\uCEEC \uD558\uCE20\uB124 \uBBF8\uCFE0\uB97C \uB300\uC870\uD588\uB2E4."
         }
       ]
     }
