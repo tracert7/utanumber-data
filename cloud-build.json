@@ -1,6 +1,6 @@
 {
-  "build": "december-query-2026-12-02",
-  "builtAt": "2026-12-01T16:07:16.532Z",
+  "build": "test-queue-isolation-candidate-2026-12-07",
+  "builtAt": "2026-12-07T12:35:20.778556+00:00",
   "catalogSongs": 6645,
   "statePolicy": "Offline test input only; never upload state.json.gz or overwrite server block records",
   "offlineState": {
@@ -72,7 +72,7 @@
     },
     {
       "file": "deploy/cloud-self-test.mjs",
-      "sha256": "827a524cd1a79a4a38ec1715cb9d0162e2cd7f5b0876553ad3af54d7a035180c"
+      "sha256": "9c22747d2c909383b602cd2f489969b70b90f85095c729f00d76e8b6d666ede3"
     },
     {
       "file": "deploy/cloud-workflow.yml",
@@ -254,7 +254,7 @@
     },
     {
       "file": "cloud-self-test.mjs",
-      "sha256": "827a524cd1a79a4a38ec1715cb9d0162e2cd7f5b0876553ad3af54d7a035180c"
+      "sha256": "9c22747d2c909383b602cd2f489969b70b90f85095c729f00d76e8b6d666ede3"
     },
     {
       "file": "pages-delivery.mjs",

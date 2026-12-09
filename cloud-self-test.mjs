@@ -169,12 +169,13 @@ for (const mode of ['normal', 'zero-monthly', 'title-research', 'monthly-failure
     }));
     const numbers = new Set(monthly.map((row) => row.pro));
     const extra = chart.find((row) => !numbers.has(row.pro));
-    assert.ok(extra);
-    monthly.push({ ...extra, publishdate: fixtureMonth + '-01' });
+    if (extra) monthly.push({ ...extra, publishdate: fixtureMonth + '-01' });
     if (mode === 'title-research') {
-      const i = monthly.findIndex((row) => row.pro === '90216');
-      if (i >= 0) monthly.splice(i, 1);
-      monthly.push({
+      // This case tests exact-title research and persistence, not the live
+      // queue's scheduling. Other pending monthly songs can spend the normal
+      // 6-song/16-request budgets before a fixture appended at the end.
+      // Keep the production budgets unchanged and isolate its input instead.
+      monthly.splice(0, monthly.length, {
         pro: '90216',
         indexTitle: 'アリカ',
         indexSong: 'マルシィ',
@@ -290,6 +291,16 @@ for (const mode of ['normal', 'zero-monthly', 'title-research', 'monthly-failure
         );
         const registry = JSON.parse(
           await fs.readFile(path.join(root, 'data/discovery/title-research-state.json'), 'utf8'),
+        );
+        const attempted = Object.values(registry.queue).find((q) => q.songId === song.id);
+        assert.equal(attempted?.attempts, 1, 'The controlled song must actually be processed');
+        assert.equal(attempted?.status, 'resolved');
+        assert.equal(
+          calls.filter(
+            (c) => c.origin === 'https://j-pop-playlist.tistory.com' && c.path === '/341',
+          ).length,
+          1,
+          'The source fixture must be fetched exactly once before its review is accepted',
         );
         assert.equal(
           registry.entries.find((e) => e.songId === song.id).verification.method,
