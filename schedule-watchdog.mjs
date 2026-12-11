@@ -97563,6 +97563,78 @@ var discovery_researched_titles_ko_default = {
           note: "\uC6D0\uC81C \u629C\u9328, \uB098\uB098\uD638\uC2DC \uAD00\uD604\uC545\uB2E8, \uBCF4\uCEEC \uBA54\uAD6C\uB9AC\uB124 \uB8E8\uCE74\uC640 \uD55C\uAE00 \uC81C\uBAA9\uC744 \uB300\uC870\uD588\uB2E4."
         }
       ]
+    },
+    {
+      number: "90282",
+      songId: "tj-90282",
+      titleOriginal: "\u30A2\u30FB\u30DD\u30B9\u30C6\u30EA\u30AA\u30EA\uFE0F",
+      artistOriginal: "Mrs. GREEN APPLE\uFE0F",
+      artistKo: "\uBBF8\uC138\uC2A4 \uADF8\uB9B0 \uC560\uD50C",
+      displayTitle: "\uC544 \uD3EC\uC2A4\uD14C\uB9AC\uC624\uB9AC",
+      subtitle: null,
+      aliases: [],
+      sources: [
+        {
+          publisher: "\uC9F1\uC9F1\uC774\uC758 \uC9F1\uC9F1\uD55C \uC77C\uC0C1",
+          url: "https://j-pop-playlist.tistory.com/110",
+          checkedOn: "2026-12-11",
+          note: "\uAC19\uC740 \uAC00\uC218\uC758 \u30A2\u30FB\u30D7\u30EA\u30AA\u30EA\uC640 \uAD6C\uBCC4\uD574 \u30A2\u30FB\u30DD\u30B9\u30C6\u30EA\u30AA\u30EA\uC758 \uD55C\uAE00 \uD45C\uAE30\uB97C \uB300\uC870\uD588\uB2E4."
+        }
+      ]
+    },
+    {
+      number: "90281",
+      songId: "tj-90281",
+      titleOriginal: "\u7159\u3068\u30D6\u30EB\u30FC(TV\u30A2\u30CB\u30E1 '\u30E4\u30CB\u306D\u3053' ED)\uFE0F",
+      artistOriginal: "\u30CD\u30AF\u30E9\u30A4\u30C8\u30FC\u30AD\u30FC\uFE0F",
+      artistKo: "\uB124\uD06C\uB77C\uC774\uD1A0\uD0A4",
+      displayTitle: "\uC5F0\uAE30\uC640 \uBE14\uB8E8",
+      subtitle: null,
+      aliases: [],
+      sources: [
+        {
+          publisher: "\uD2F0\uC2A4\uD1A0\uB9AC \xB7 makenew",
+          url: "https://makenew.tistory.com/1766",
+          checkedOn: "2026-12-11",
+          note: "\uB124\uD06C\uB77C\uC774\uD1A0\uD0A4\uAC00 \uBD80\uB978 \uC57C\uB2C8\uB124\uCF54 \uC5D4\uB529\uACE1\uC758 \uC6D0\uC81C\uC640 \uD55C\uAE00 \uD45C\uAE30\uB97C \uB300\uC870\uD588\uB2E4."
+        }
+      ]
+    },
+    {
+      number: "90280",
+      songId: "tj-90280",
+      titleOriginal: "\u30AA\u30FC\u30D0\u30FC\u30E9\u30A4\u30C9",
+      artistOriginal: "\u5409\u7530\u591C\u4E16(Feat.\u91CD\u97F3\u30C6\u30C8)",
+      artistKo: "\uC694\uC2DC\uB2E4 \uC57C\uC138\uC774 (Feat. \uCE74\uC0AC\uB124 \uD14C\uD1A0)",
+      displayTitle: "\uC624\uBC84\uB77C\uC774\uB4DC",
+      subtitle: null,
+      aliases: [],
+      sources: [
+        {
+          publisher: "\uBCF4\uCE74\uB85C \uAC00\uC0AC \uC704\uD0A4",
+          url: "https://vocaro.wikidot.com/override-eng",
+          checkedOn: "2026-12-11",
+          note: "\uC791\uC0AC\xB7\uC791\uACE1 \uC694\uC2DC\uB2E4 \uC57C\uC138\uC774\uC640 \uBCF4\uCEEC \uCE74\uC0AC\uB124 \uD14C\uD1A0\uB97C \uB300\uC870\uD588\uB2E4."
+        }
+      ]
+    },
+    {
+      number: "90226",
+      songId: "tj-90226",
+      titleOriginal: "\uFE0F\u65E5\u66DC\u65E5\u306E\u30E9\u30D6\u30EC\u30BF\u30FC",
+      artistOriginal: "\uFE0FOfficial\u9AED\u7537dism",
+      artistKo: "\uC624\uD53C\uC15C \uD788\uAC8C\uB2E8\uB514\uC998",
+      displayTitle: "\uC77C\uC694\uC77C\uC758 \uB7EC\uBE0C\uB808\uD130",
+      subtitle: null,
+      aliases: [],
+      sources: [
+        {
+          publisher: "\uC9F1\uC9F1\uC774\uC758 \uC9F1\uC9F1\uD55C \uC77C\uC0C1",
+          url: "https://j-pop-playlist.tistory.com/114",
+          checkedOn: "2026-12-11",
+          note: "\uC6D0\uC81C\uC640 \uAC00\uC218, \uC77C\uC694\uC77C\uC758 \uB7EC\uBE0C\uB808\uD130 \uD45C\uAE30\uB97C \uB300\uC870\uD588\uB2E4."
+        }
+      ]
     }
   ]
 };

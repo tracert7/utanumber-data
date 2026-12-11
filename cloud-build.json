@@ -1,11 +1,11 @@
 {
-  "build": "chart-labels-20261211",
-  "builtAt": "2026-12-11T10:24:05.891Z",
+  "build": "chart-and-monthly-labels-20261211",
+  "builtAt": "2026-12-11T10:29:10.074Z",
   "catalogSongs": 6645,
   "statePolicy": "Offline test input only; never upload state.json.gz or overwrite server block records",
   "offlineState": {
-    "sha256": "4fa4e24d406cc742c9b3b4ba5ec0de4237f82d4a06fc3409d273f2a9ccd6d976",
-    "updatedAt": "2026-12-11T06:35:44.207Z"
+    "sha256": "42c4d6d82caac9277fcc9e4d9ea2e2d09627feb0a3361ff4486496f63be84701",
+    "updatedAt": "2026-12-11T10:27:10.448Z"
   },
   "dependencies": {
     "cheerio": "1.2.0",
@@ -36,7 +36,7 @@
     },
     {
       "file": "data/discovery-researched-titles.ko.json",
-      "sha256": "bfcb7c7142d2118ef33744e0a61ee674a234fb0fbc6893c4fb59a945e1e5d67b"
+      "sha256": "c1132676ea83c4eed523e68fe8036d1691493c90c2bbf0656e4c3332624232a4"
     },
     {
       "file": "data/edited-readings.ko.json",
@@ -242,11 +242,11 @@
   "outputs": [
     {
       "file": "refresh.mjs",
-      "sha256": "54ea06ac21a5dd0a2eeb3383c4a92c7f46c5846374a86d876bb5537ae27207b2"
+      "sha256": "d659ae4d98d640889a9324149deea2c68cb6732391a8d046c1217bda075a25f4"
     },
     {
       "file": "monitor.mjs",
-      "sha256": "1f358caf5739be7df86194c1a843d303b48c006defaef5a460f764c496ee8c1d"
+      "sha256": "ce2c9b202e29c95698ffa1d81233542ff1be923f84053bdf9b2c2c54635fb5df"
     },
     {
       "file": "seed.json.gz",
@@ -262,7 +262,7 @@
     },
     {
       "file": "schedule-watchdog.mjs",
-      "sha256": "5fc99348acbeb804e4042d95275648c7111bb4cc51f8b8d710e0c015268a62f0"
+      "sha256": "01356c4c6465d916a18ca0ddb165b6e7cb7914c2606e022ff56648358791cc00"
     },
     {
       "file": "refresh-slot.mjs",
