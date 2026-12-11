@@ -1,11 +1,11 @@
 {
-  "build": "december-title-reviews-2026-12-09",
-  "builtAt": "2026-12-09T12:51:42.514Z",
+  "build": "chart-labels-20261211",
+  "builtAt": "2026-12-11T10:24:05.891Z",
   "catalogSongs": 6645,
   "statePolicy": "Offline test input only; never upload state.json.gz or overwrite server block records",
   "offlineState": {
-    "sha256": "a2d2761af33405725828d6e33d390a049fd2d4f7f7c5a39beeadd4c298e6823d",
-    "updatedAt": "2026-12-09T11:52:04.338Z"
+    "sha256": "4fa4e24d406cc742c9b3b4ba5ec0de4237f82d4a06fc3409d273f2a9ccd6d976",
+    "updatedAt": "2026-12-11T06:35:44.207Z"
   },
   "dependencies": {
     "cheerio": "1.2.0",
@@ -36,7 +36,7 @@
     },
     {
       "file": "data/discovery-researched-titles.ko.json",
-      "sha256": "27bb56bb7513db1dca8f1ab05fcb4c979601311e0ae59e365a383a2224471ebe"
+      "sha256": "bfcb7c7142d2118ef33744e0a61ee674a234fb0fbc6893c4fb59a945e1e5d67b"
     },
     {
       "file": "data/edited-readings.ko.json",
@@ -140,7 +140,7 @@
     },
     {
       "file": "scripts/lib/cloud-health.ts",
-      "sha256": "94c846e3abe24ef5f4b165b4b707000e8a7442a1e2bf6de88ebb3b37d0775bf6"
+      "sha256": "70b293754c9f0f74442a0ed16a10da0894afa4447dc5cbd84c3a49f3292e8df5"
     },
     {
       "file": "scripts/lib/pages-delivery.ts",
@@ -168,7 +168,7 @@
     },
     {
       "file": "scripts/refresh-discovery.ts",
-      "sha256": "c230b196493a48ecb72a78b79ca9fddf15877569942a46b9824270b9fdafc16d"
+      "sha256": "1a01720389492a26fdc7b08ca39ee235de5115ea983e44a6d65ef0cd78921f76"
     },
     {
       "file": "scripts/research-additional-blog-titles.ts",
@@ -224,7 +224,7 @@
     },
     {
       "file": "src/researched-titles.ts",
-      "sha256": "922c694162169a266469a7d39c495ceb5eadf8ad339997cedab49a0b525bd344"
+      "sha256": "9c193646a09166637f6375ea93401a558d6d1ea3fba4ba6c5d4f8a46bf8e3cf2"
     },
     {
       "file": "src/title-policy.ts",
@@ -236,17 +236,17 @@
     },
     {
       "file": "src/title-text.ts",
-      "sha256": "5f8fc0bbb084297f37cabba52d8e984750f52e626fb73be1724f129a75f8457f"
+      "sha256": "82583e2866c425ee1d57f34f8478b1f2b41678baa01ed9c2838cb5671620c1e8"
     }
   ],
   "outputs": [
     {
       "file": "refresh.mjs",
-      "sha256": "3d8536af1860030e5171fec50f02555e1b1e0e9fd6b60aab32c676215255770b"
+      "sha256": "54ea06ac21a5dd0a2eeb3383c4a92c7f46c5846374a86d876bb5537ae27207b2"
     },
     {
       "file": "monitor.mjs",
-      "sha256": "44569138a46ef1568c8185fd9ad6f968f6df8e601af99fc92b2aa57bd7e96d18"
+      "sha256": "1f358caf5739be7df86194c1a843d303b48c006defaef5a460f764c496ee8c1d"
     },
     {
       "file": "seed.json.gz",
@@ -262,7 +262,7 @@
     },
     {
       "file": "schedule-watchdog.mjs",
-      "sha256": "2e01137c61c877c78b9490e6af5a688409ebc75e1d3ad2ada5537d4fb8f296f9"
+      "sha256": "5fc99348acbeb804e4042d95275648c7111bb4cc51f8b8d710e0c015268a62f0"
     },
     {
       "file": "refresh-slot.mjs",

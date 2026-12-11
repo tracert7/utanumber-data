@@ -96886,7 +96886,7 @@ var edited_readings_ko_default = {
 // data/discovery-researched-titles.ko.json
 var discovery_researched_titles_ko_default = {
   schemaVersion: 1,
-  reviewedOn: "2026-12-09",
+  reviewedOn: "2026-12-11",
   scope: "\uAE30\uBCF8 \uAC80\uC0C9 \uBAA9\uB85D \uBC16\uC5D0\uC11C \uC2E0\uACE1\xB7\uCC28\uD2B8\uB85C \uD655\uC778\uD55C \uACE1\uC758 \uD55C\uAD6D\uC5B4 \uC81C\uBAA9 \uAC80\uC218 \uAE30\uB85D",
   entries: [
     {
@@ -97542,6 +97542,25 @@ var discovery_researched_titles_ko_default = {
           url: "https://vocaro.wikidot.com/teo",
           checkedOn: "2026-12-09",
           note: "\uC6D0\uC81C \u30C6\u30AA, \uC791\uC0AC\xB7\uC791\uACE1 Omoi, \uBCF4\uCEEC \uD558\uCE20\uB124 \uBBF8\uCFE0\uB97C \uB300\uC870\uD588\uB2E4."
+        }
+      ]
+    },
+    {
+      songId: "tj-90279",
+      number: "90279",
+      titleOriginal: "\u629C\u9328",
+      artistOriginal: "\u30CA\u30CA\u30DB\u30B7\u7BA1\u5F26\u697D\u56E3(Feat.\u5DE1\u97F3\u30EB\u30AB)",
+      displayTitle: "\uBC1C\uBB18",
+      subtitle: null,
+      aliases: [
+        "\uBC1C\uBB18"
+      ],
+      sources: [
+        {
+          publisher: "\uACC4\uC774\uB984 \uC5F0\uAD6C\uC18C",
+          url: "https://www.gyename.com/2025/05/nanahoshi-kangengakudan-batsubyou.html",
+          checkedOn: "2026-12-11",
+          note: "\uC6D0\uC81C \u629C\u9328, \uB098\uB098\uD638\uC2DC \uAD00\uD604\uC545\uB2E8, \uBCF4\uCEEC \uBA54\uAD6C\uB9AC\uB124 \uB8E8\uCE74\uC640 \uD55C\uAE00 \uC81C\uBAA9\uC744 \uB300\uC870\uD588\uB2E4."
         }
       ]
     }

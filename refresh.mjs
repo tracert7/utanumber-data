@@ -96838,7 +96838,7 @@ var edited_readings_ko_default = {
 // data/discovery-researched-titles.ko.json
 var discovery_researched_titles_ko_default = {
   schemaVersion: 1,
-  reviewedOn: "2026-12-09",
+  reviewedOn: "2026-12-11",
   scope: "\uAE30\uBCF8 \uAC80\uC0C9 \uBAA9\uB85D \uBC16\uC5D0\uC11C \uC2E0\uACE1\xB7\uCC28\uD2B8\uB85C \uD655\uC778\uD55C \uACE1\uC758 \uD55C\uAD6D\uC5B4 \uC81C\uBAA9 \uAC80\uC218 \uAE30\uB85D",
   entries: [
     {
@@ -97496,11 +97496,31 @@ var discovery_researched_titles_ko_default = {
           note: "\uC6D0\uC81C \u30C6\u30AA, \uC791\uC0AC\xB7\uC791\uACE1 Omoi, \uBCF4\uCEEC \uD558\uCE20\uB124 \uBBF8\uCFE0\uB97C \uB300\uC870\uD588\uB2E4."
         }
       ]
+    },
+    {
+      songId: "tj-90279",
+      number: "90279",
+      titleOriginal: "\u629C\u9328",
+      artistOriginal: "\u30CA\u30CA\u30DB\u30B7\u7BA1\u5F26\u697D\u56E3(Feat.\u5DE1\u97F3\u30EB\u30AB)",
+      displayTitle: "\uBC1C\uBB18",
+      subtitle: null,
+      aliases: [
+        "\uBC1C\uBB18"
+      ],
+      sources: [
+        {
+          publisher: "\uACC4\uC774\uB984 \uC5F0\uAD6C\uC18C",
+          url: "https://www.gyename.com/2025/05/nanahoshi-kangengakudan-batsubyou.html",
+          checkedOn: "2026-12-11",
+          note: "\uC6D0\uC81C \u629C\u9328, \uB098\uB098\uD638\uC2DC \uAD00\uD604\uC545\uB2E8, \uBCF4\uCEEC \uBA54\uAD6C\uB9AC\uB124 \uB8E8\uCE74\uC640 \uD55C\uAE00 \uC81C\uBAA9\uC744 \uB300\uC870\uD588\uB2E4."
+        }
+      ]
     }
   ]
 };
 
 // src/title-text.ts
+var removeZeroWidthSpaces = (text) => text.replace(/\u200b/g, "");
 var containsJapanese = (text) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text);
 function titleWithoutTieIn(text) {
   let output = "", depth = 0, start = 0;
@@ -97537,10 +97557,11 @@ var allTitles = [...researchedTitles, ...discoveryResearchedTitles];
 if (new Set(allTitles.map((e) => e.number)).size !== allTitles.length)
   throw Error("Duplicate discovery/base title record");
 var byNumber = new Map(allTitles.map((entry) => [entry.number, entry]));
-var identityTitle = (text) => normalize(titleWithoutTieIn(text));
+var identityArtist = (text) => normalize(removeZeroWidthSpaces(text));
+var identityTitle = (text) => normalize(titleWithoutTieIn(removeZeroWidthSpaces(text)));
 function researchedTitle(song) {
   const entry = byNumber.get(song.registrations.tj.number ?? "");
-  return entry && entry.songId === song.id && identityTitle(entry.titleOriginal) === identityTitle(song.titleOriginal) && normalize(entry.artistOriginal) === normalize(song.artistOriginal) ? entry : null;
+  return entry && entry.songId === song.id && identityTitle(entry.titleOriginal) === identityTitle(song.titleOriginal) && identityArtist(entry.artistOriginal) === identityArtist(song.artistOriginal) ? entry : null;
 }
 function applyResearchedTitle(song) {
   const entry = researchedTitle(song);
@@ -97548,7 +97569,7 @@ function applyResearchedTitle(song) {
   return applyResearchedEntry(song, entry);
 }
 function applyResearchedEntry(song, entry) {
-  if (entry.number !== song.registrations.tj.number || entry.songId !== song.id || identityTitle(entry.titleOriginal) !== identityTitle(song.titleOriginal) || normalize(entry.artistOriginal) !== normalize(song.artistOriginal))
+  if (entry.number !== song.registrations.tj.number || entry.songId !== song.id || identityTitle(entry.titleOriginal) !== identityTitle(song.titleOriginal) || identityArtist(entry.artistOriginal) !== identityArtist(song.artistOriginal))
     return song;
   const aliases = [...song.aliases];
   const add = (text, reviewed = true, generator = "legacy-reading-preserved") => {
@@ -103229,10 +103250,15 @@ function parseRows(items, part, month) {
   return result;
 }
 function localizeRow(row, known, artists, _retiredMeanings, checkedAt, evidenceFile, sourceUrl) {
-  const sameTitle = known && normalize(titleWithoutTieIn(known.titleOriginal)) === normalize(titleWithoutTieIn(row.title));
-  const sameArtist = known && normalize(known.artistOriginal) === normalize(row.artist);
-  const titleDraft = kanaReadingDraft(mainTitle(row.title)), artistDraft = kanaReadingDraft(row.artist);
-  const artistName = artists.get(normalize(row.artist));
+  const artist = removeZeroWidthSpaces(row.artist).trim();
+  const title = removeZeroWidthSpaces(row.title).trim();
+  const sameArtist = !!known && normalize(removeZeroWidthSpaces(known.artistOriginal)) === normalize(artist);
+  const main5 = titleWithoutTieIn(title);
+  const movieRecordingMatches = sameArtist && known?.version === "Movie ver." && known.registrations.tj.number === row.number && main5 === titleWithoutTieIn(removeZeroWidthSpaces(known.registrations.tj.sourceTitle ?? "")) && /[(（]movie ver\.[)）]$/i.test(main5) && main5.replace(/[(（]movie ver\.[)）]$/i, "").trim() === known.titleOriginal;
+  const displayOriginal = movieRecordingMatches ? known.titleOriginal : title;
+  const sameTitle = sameArtist && normalize(titleWithoutTieIn(removeZeroWidthSpaces(known.titleOriginal))) === normalize(titleWithoutTieIn(displayOriginal));
+  const titleDraft = kanaReadingDraft(mainTitle(displayOriginal)), artistDraft = kanaReadingDraft(artist);
+  const artistName = artists.get(normalize(artist));
   const aliases = (known?.aliases ?? []).filter(
     (a) => a.field === "title" ? sameTitle : sameArtist
   );
@@ -103251,9 +103277,9 @@ function localizeRow(row, known, artists, _retiredMeanings, checkedAt, evidenceF
         artistId: sameArtist ? known.artistId : "tj-artist-" + crypto4.createHash("sha256").update(row.artist).digest("hex").slice(0, 16),
         titleKo: sameTitle ? known.titleKo : titleDraft ?? row.title,
         artistKo: sameArtist ? known.artistKo : artistName ?? artistDraft ?? row.artist,
-        titleOriginal: row.title,
-        artistOriginal: row.artist,
-        version: known?.version ?? row.title.match(
+        titleOriginal: displayOriginal,
+        artistOriginal: artist,
+        version: (sameTitle ? known?.version : void 0) ?? row.title.match(
           /[（(](?:movie|live|acoustic|unplugged|ライブ|アコースティック)\s*(?:ver(?:sion)?\.?)?[）)]/i
         )?.[0] ?? "\uACF5\uC2DD \uB4F1\uB85D\uACE1",
         aliases,
