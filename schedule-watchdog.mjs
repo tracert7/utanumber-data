@@ -97059,6 +97059,10 @@ var discovery_researched_titles_ko_default = {
       number: "90264",
       titleOriginal: "\u3046\u3055\u304E\u30E9\u30C3\u30D7 (\u30EA\u30BA\u30E0\u611F\u306E\u3042\u308B\u8005\u305F\u3061ver.)('\u6620\u753B\u3061\u3044\u304B\u308F \u4EBA\u9B5A\u306E\u5CF6\u306E\u3072\u307F\u3064' OST)",
       artistOriginal: "\u3046\u3055\u304E(CV:\u5C0F\u6FA4\u4E9C\u674E),\u30E2\u30E2\u30F3\u30AC(CV:\u4E95\u53E3\u88D5\u9999) \u4ED62\u540D",
+      alternateCredits: {
+        version: "\uACF5\uC2DD \uB4F1\uB85D\uACE1",
+        artists: ["\u3046\u3055\u304E(CV:\u5C0F\u6FA4\u4E9C\u674E),\u30E2\u30E2\u30F3\u30AC(CV:\u4E95\u53E3\u88D5\u9999),\u4EBA\u9B5A(CV:\u5927\u6728\u54B2\u7D75\u5B50),\u4EBA\u9B5A(CV:\u4E03\u702C\u5F69\u590F)"]
+      },
       artistKo: "\uC6B0\uC0AC\uAE30(CV:\uC624\uC790\uC640 \uC544\uB9AC), \uBAA8\uBABD\uAC00(CV:\uC774\uAD6C\uCE58 \uC720\uCE74) \uC6782\uBA85",
       displayTitle: "\uC6B0\uC0AC\uAE30 \uB7A9 (\uB9AC\uB4EC\uAC10 \uC788\uB294 \uC790\uB4E4 ver.)",
       subtitle: null,
@@ -97071,6 +97075,12 @@ var discovery_researched_titles_ko_default = {
           url: "https://j-pop-playlist.tistory.com/1036",
           checkedOn: "2026-11-20",
           note: "\uC6D0\uC81C\xB7\uAC00\uC218\xB7\uACE1 \uBC84\uC804\uC744 \uB300\uC870\uD55C \uD55C\uAD6D\uC5B4 \uC81C\uBAA9 \uD45C\uAE30. \uAC00\uC0AC\xB7\uD0C0\uC0AC \uBC88\uD638 \uBBF8\uBCF4\uAD00. TJ \uB4F1\uB85D \uC815\uBCF4\uB294 \uACF5\uC2DD \uC218\uC9D1 \uC99D\uAC70\uB97C \uADF8\uB300\uB85C \uC720\uC9C0."
+        },
+        {
+          publisher: "TBS CDTV",
+          url: "https://www.tbs.co.jp/cdtv_livelive/artistdb/artist16124.html",
+          checkedOn: "2026-12-18",
+          note: "TJ 90264 \uB2E8\uCCB4 \uBC84\uC804\uC758 \uB124 \uBA85 \uD45C\uAE30\uB97C \uB300\uC870\uD588\uB2E4. \uC774\uC804 TJ \uD45C\uAE30\uB294 \uC55E \uB450 \uBA85\uACFC \u4ED62\u540D\uC774\uB2E4."
         }
       ]
     },

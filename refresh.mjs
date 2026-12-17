@@ -97011,6 +97011,10 @@ var discovery_researched_titles_ko_default = {
       number: "90264",
       titleOriginal: "\u3046\u3055\u304E\u30E9\u30C3\u30D7 (\u30EA\u30BA\u30E0\u611F\u306E\u3042\u308B\u8005\u305F\u3061ver.)('\u6620\u753B\u3061\u3044\u304B\u308F \u4EBA\u9B5A\u306E\u5CF6\u306E\u3072\u307F\u3064' OST)",
       artistOriginal: "\u3046\u3055\u304E(CV:\u5C0F\u6FA4\u4E9C\u674E),\u30E2\u30E2\u30F3\u30AC(CV:\u4E95\u53E3\u88D5\u9999) \u4ED62\u540D",
+      alternateCredits: {
+        version: "\uACF5\uC2DD \uB4F1\uB85D\uACE1",
+        artists: ["\u3046\u3055\u304E(CV:\u5C0F\u6FA4\u4E9C\u674E),\u30E2\u30E2\u30F3\u30AC(CV:\u4E95\u53E3\u88D5\u9999),\u4EBA\u9B5A(CV:\u5927\u6728\u54B2\u7D75\u5B50),\u4EBA\u9B5A(CV:\u4E03\u702C\u5F69\u590F)"]
+      },
       artistKo: "\uC6B0\uC0AC\uAE30(CV:\uC624\uC790\uC640 \uC544\uB9AC), \uBAA8\uBABD\uAC00(CV:\uC774\uAD6C\uCE58 \uC720\uCE74) \uC6782\uBA85",
       displayTitle: "\uC6B0\uC0AC\uAE30 \uB7A9 (\uB9AC\uB4EC\uAC10 \uC788\uB294 \uC790\uB4E4 ver.)",
       subtitle: null,
@@ -97023,6 +97027,12 @@ var discovery_researched_titles_ko_default = {
           url: "https://j-pop-playlist.tistory.com/1036",
           checkedOn: "2026-11-20",
           note: "\uC6D0\uC81C\xB7\uAC00\uC218\xB7\uACE1 \uBC84\uC804\uC744 \uB300\uC870\uD55C \uD55C\uAD6D\uC5B4 \uC81C\uBAA9 \uD45C\uAE30. \uAC00\uC0AC\xB7\uD0C0\uC0AC \uBC88\uD638 \uBBF8\uBCF4\uAD00. TJ \uB4F1\uB85D \uC815\uBCF4\uB294 \uACF5\uC2DD \uC218\uC9D1 \uC99D\uAC70\uB97C \uADF8\uB300\uB85C \uC720\uC9C0."
+        },
+        {
+          publisher: "TBS CDTV",
+          url: "https://www.tbs.co.jp/cdtv_livelive/artistdb/artist16124.html",
+          checkedOn: "2026-12-18",
+          note: "TJ 90264 \uB2E8\uCCB4 \uBC84\uC804\uC758 \uB124 \uBA85 \uD45C\uAE30\uB97C \uB300\uC870\uD588\uB2E4. \uC774\uC804 TJ \uD45C\uAE30\uB294 \uC55E \uB450 \uBA85\uACFC \u4ED62\u540D\uC774\uB2E4."
         }
       ]
     },
@@ -97631,9 +97641,34 @@ if (new Set(allTitles.map((e) => e.number)).size !== allTitles.length)
 var byNumber = new Map(allTitles.map((entry) => [entry.number, entry]));
 var identityArtist = (text) => normalize(removeZeroWidthSpaces(text));
 var identityTitle = (text) => normalize(titleWithoutTieIn(removeZeroWidthSpaces(text)));
+function matchesReview(song, entry) {
+  if (entry.songId !== song.id || entry.number !== song.registrations.tj.number || identityTitle(entry.titleOriginal) !== identityTitle(song.titleOriginal))
+    return false;
+  const credits = entry.alternateCredits;
+  if (!credits) return identityArtist(entry.artistOriginal) === identityArtist(song.artistOriginal);
+  const exact = (text) => removeZeroWidthSpaces(text).normalize("NFKC").trim();
+  return credits.version === song.version && [entry.artistOriginal, ...credits.artists].some(
+    (credit) => exact(credit) === exact(song.artistOriginal)
+  );
+}
+function sameRecordingArtist(known, row) {
+  if (known.registrations.tj.number !== row.number) return false;
+  const entry = byNumber.get(row.number);
+  if (!entry?.alternateCredits)
+    return identityArtist(known.artistOriginal) === identityArtist(row.artist);
+  return matchesReview(known, entry) && matchesReview(
+    {
+      ...known,
+      titleOriginal: row.title,
+      artistOriginal: row.artist,
+      version: row.version ?? known.version
+    },
+    entry
+  );
+}
 function researchedTitle(song) {
   const entry = byNumber.get(song.registrations.tj.number ?? "");
-  return entry && entry.songId === song.id && identityTitle(entry.titleOriginal) === identityTitle(song.titleOriginal) && identityArtist(entry.artistOriginal) === identityArtist(song.artistOriginal) ? entry : null;
+  return entry && matchesReview(song, entry) ? entry : null;
 }
 function applyResearchedTitle(song) {
   const entry = researchedTitle(song);
@@ -97641,8 +97676,7 @@ function applyResearchedTitle(song) {
   return applyResearchedEntry(song, entry);
 }
 function applyResearchedEntry(song, entry) {
-  if (entry.number !== song.registrations.tj.number || entry.songId !== song.id || identityTitle(entry.titleOriginal) !== identityTitle(song.titleOriginal) || identityArtist(entry.artistOriginal) !== identityArtist(song.artistOriginal))
-    return song;
+  if (!matchesReview(song, entry)) return song;
   const aliases = [...song.aliases];
   const add = (text, reviewed = true, generator = "legacy-reading-preserved") => {
     const existing = aliases.findIndex(
@@ -101280,6 +101314,13 @@ var title_research_sources_default = {
   }
 };
 
+// scripts/lib/chart-titles.ts
+function needsChartReview(song) {
+  return containsJapanese(titleWithoutTieIn(song.titleOriginal)) && !song.aliases.some(
+    (a) => a.field === "title" && a.kind === "reviewed" && /[가-힣]/.test(a.text) && !containsJapanese(a.text)
+  );
+}
+
 // scripts/collect-blog-title-metadata.mjs
 import fs2 from "node:fs/promises";
 import path from "node:path";
@@ -103058,7 +103099,7 @@ var applyDynamic = (song, state) => {
   return entry ? applyResearchedEntry(song, entry) : song;
 };
 function summarizeTitleResearch(feed2, state, at = (/* @__PURE__ */ new Date()).toISOString(), requests = 0, errors = []) {
-  const pending = (feed2.monthly?.entries ?? []).filter((e) => !ready(e.song)).map(({ song }) => {
+  const pendingItem = (song) => {
     const q = state.queue[identity(song)];
     return {
       songId: song.id,
@@ -103071,7 +103112,9 @@ function summarizeTitleResearch(feed2, state, at = (/* @__PURE__ */ new Date()).
       reason: q?.reason ?? "Awaiting source research",
       requiresKorean: containsJapanese(titleWithoutTieIn(song.titleOriginal))
     };
-  });
+  };
+  const pending = (feed2.monthly?.entries ?? []).filter(({ song }) => !ready(song)).map(({ song }) => pendingItem(song));
+  const chartPending = (feed2.top100?.entries ?? []).filter(({ song }) => needsChartReview(song)).map(({ song, rank }) => ({ ...pendingItem(song), rank }));
   return {
     schemaVersion: 1,
     checkedAt: at,
@@ -103082,6 +103125,7 @@ function summarizeTitleResearch(feed2, state, at = (/* @__PURE__ */ new Date()).
     requests,
     alertAfterHours: title_research_sources_default.unresolvedAlertHours,
     pending,
+    chartPending,
     errors,
     blockedSources: Object.entries(state.sources).filter(([, s]) => s.blocked).map(([key, s]) => ({ source: key, status: s.blocked.status, at: s.blocked.at })),
     queueCounts: Object.values(state.queue).reduce(
@@ -103108,19 +103152,33 @@ async function researchDiscoveryTitles(feed2, options = {}) {
         if (list) for (const entry of list.entries) entry.song = applyDynamic(entry.song, state);
     };
     transform();
+    const chart = feed2.top100?.entries.map((e) => e.song) ?? [];
+    const ranked = new Set(chart.map(identity));
     const songs = [
       ...new Map(
-        [...feed2.monthly?.entries.map((e) => e.song) ?? [], ...discoverySongs(feed2)].map((s) => [
-          s.id,
-          s
-        ])
+        [
+          ...feed2.monthly?.entries.map((e) => e.song) ?? [],
+          ...chart,
+          ...discoverySongs(feed2)
+        ].map((s) => [identity(s), s])
       ).values()
     ];
+    const needsResearch = (s) => options.forceSongIds?.includes(s.id) || !ready(s) || ranked.has(identity(s)) && needsChartReview(s);
     const monthlyIds = new Set(feed2.monthly?.entries.map((e) => e.song.id) ?? []);
     const eligible = (song) => monthlyIds.has(song.id) || containsJapanese(titleWithoutTieIn(song.titleOriginal)) || options.forceSongIds?.includes(song.id);
     for (const song of songs) {
-      if (!eligible(song) || ready(song) && !options.forceSongIds?.includes(song.id)) continue;
+      if (!eligible(song)) continue;
       const key = identity(song);
+      const previous = state.queue[key];
+      if (!needsResearch(song)) {
+        if (previous && previous.status !== "resolved") {
+          previous.status = "resolved";
+          delete previous.reason;
+          delete previous.nextAttemptAt;
+        }
+        continue;
+      }
+      if (previous?.status === "resolved") previous.status = "pending";
       state.queue[key] ??= {
         songId: song.id,
         number: song.registrations.tj.number,
@@ -103177,7 +103235,7 @@ async function researchDiscoveryTitles(feed2, options = {}) {
     let processed = 0;
     for (const song of songs) {
       const q = state.queue[identity(song)];
-      if (!q || ready(song) && !options.forceSongIds?.includes(song.id)) continue;
+      if (!q || !needsResearch(song)) continue;
       if (processed >= title_research_sources_default.maxSongsPerRun || client.count >= title_research_sources_default.maxRequestsPerRun) break;
       if (options.forceSongIds && !options.forceSongIds.includes(song.id)) continue;
       if (q.nextAttemptAt && Date.parse(q.nextAttemptAt) > now()) continue;
@@ -103324,7 +103382,7 @@ function parseRows(items, part, month) {
 function localizeRow(row, known, artists, _retiredMeanings, checkedAt, evidenceFile, sourceUrl) {
   const artist = removeZeroWidthSpaces(row.artist).trim();
   const title = removeZeroWidthSpaces(row.title).trim();
-  const sameArtist = !!known && normalize(removeZeroWidthSpaces(known.artistOriginal)) === normalize(artist);
+  const sameArtist = !!known && sameRecordingArtist(known, row);
   const main5 = titleWithoutTieIn(title);
   const movieRecordingMatches = sameArtist && known?.version === "Movie ver." && known.registrations.tj.number === row.number && main5 === titleWithoutTieIn(removeZeroWidthSpaces(known.registrations.tj.sourceTitle ?? "")) && /[(（]movie ver\.[)）]$/i.test(main5) && main5.replace(/[(（]movie ver\.[)）]$/i, "").trim() === known.titleOriginal;
   const displayOriginal = movieRecordingMatches ? known.titleOriginal : title;
@@ -103546,7 +103604,7 @@ async function refreshDiscovery({ dryRun = false, now = /* @__PURE__ */ new Date
           const record = classification[row.number];
           if (record && record.title === row.title && record.artist === row.artist) return false;
           const old = known.get(row.number);
-          if (old && normalize(old.artistOriginal) === normalize(row.artist)) {
+          if (old && sameRecordingArtist(old, row)) {
             classification[row.number] = {
               title: row.title,
               artist: row.artist,

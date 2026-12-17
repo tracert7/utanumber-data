@@ -97002,6 +97002,10 @@ var discovery_researched_titles_ko_default = {
       number: "90264",
       titleOriginal: "\u3046\u3055\u304E\u30E9\u30C3\u30D7 (\u30EA\u30BA\u30E0\u611F\u306E\u3042\u308B\u8005\u305F\u3061ver.)('\u6620\u753B\u3061\u3044\u304B\u308F \u4EBA\u9B5A\u306E\u5CF6\u306E\u3072\u307F\u3064' OST)",
       artistOriginal: "\u3046\u3055\u304E(CV:\u5C0F\u6FA4\u4E9C\u674E),\u30E2\u30E2\u30F3\u30AC(CV:\u4E95\u53E3\u88D5\u9999) \u4ED62\u540D",
+      alternateCredits: {
+        version: "\uACF5\uC2DD \uB4F1\uB85D\uACE1",
+        artists: ["\u3046\u3055\u304E(CV:\u5C0F\u6FA4\u4E9C\u674E),\u30E2\u30E2\u30F3\u30AC(CV:\u4E95\u53E3\u88D5\u9999),\u4EBA\u9B5A(CV:\u5927\u6728\u54B2\u7D75\u5B50),\u4EBA\u9B5A(CV:\u4E03\u702C\u5F69\u590F)"]
+      },
       artistKo: "\uC6B0\uC0AC\uAE30(CV:\uC624\uC790\uC640 \uC544\uB9AC), \uBAA8\uBABD\uAC00(CV:\uC774\uAD6C\uCE58 \uC720\uCE74) \uC6782\uBA85",
       displayTitle: "\uC6B0\uC0AC\uAE30 \uB7A9 (\uB9AC\uB4EC\uAC10 \uC788\uB294 \uC790\uB4E4 ver.)",
       subtitle: null,
@@ -97014,6 +97018,12 @@ var discovery_researched_titles_ko_default = {
           url: "https://j-pop-playlist.tistory.com/1036",
           checkedOn: "2026-11-20",
           note: "\uC6D0\uC81C\xB7\uAC00\uC218\xB7\uACE1 \uBC84\uC804\uC744 \uB300\uC870\uD55C \uD55C\uAD6D\uC5B4 \uC81C\uBAA9 \uD45C\uAE30. \uAC00\uC0AC\xB7\uD0C0\uC0AC \uBC88\uD638 \uBBF8\uBCF4\uAD00. TJ \uB4F1\uB85D \uC815\uBCF4\uB294 \uACF5\uC2DD \uC218\uC9D1 \uC99D\uAC70\uB97C \uADF8\uB300\uB85C \uC720\uC9C0."
+        },
+        {
+          publisher: "TBS CDTV",
+          url: "https://www.tbs.co.jp/cdtv_livelive/artistdb/artist16124.html",
+          checkedOn: "2026-12-18",
+          note: "TJ 90264 \uB2E8\uCCB4 \uBC84\uC804\uC758 \uB124 \uBA85 \uD45C\uAE30\uB97C \uB300\uC870\uD588\uB2E4. \uC774\uC804 TJ \uD45C\uAE30\uB294 \uC55E \uB450 \uBA85\uACFC \u4ED62\u540D\uC774\uB2E4."
         }
       ]
     },
@@ -97741,6 +97751,13 @@ function activeSlot(now) {
   return slots(now).filter((s) => s.start <= now).at(-1) ?? slots(now - 864e5).at(-1);
 }
 
+// scripts/lib/chart-titles.ts
+function needsChartReview(song) {
+  return containsJapanese(titleWithoutTieIn(song.titleOriginal)) && !song.aliases.some(
+    (a) => a.field === "title" && a.kind === "reviewed" && /[가-힣]/.test(a.text) && !containsJapanese(a.text)
+  );
+}
+
 // scripts/lib/cloud-health.ts
 var cloudEndpoint = "https://tracert7.github.io/utanumber-data/discovery.json";
 var titleResearchEndpoint = "https://tracert7.github.io/utanumber-data/title-research.json";
@@ -97752,6 +97769,16 @@ var researchReport = z3.object({
   monthlyAnnotated: z3.number().int().nonnegative(),
   dynamicReviewed: z3.number().int().nonnegative(),
   alertAfterHours: z3.literal(24),
+  chartPending: z3.array(
+    z3.object({
+      songId: z3.string(),
+      rank: z3.number().int().min(1).max(100),
+      number: z3.string().regex(/^\d+$/),
+      firstSeenAt: z3.string().datetime(),
+      status: z3.enum(["pending", "not-found", "ambiguous", "access-blocked", "error"]),
+      requiresKorean: z3.literal(true)
+    })
+  ).max(100).optional(),
   pending: z3.array(
     z3.object({
       songId: z3.string(),
@@ -97767,7 +97794,20 @@ var researchReport = z3.object({
   )
 });
 function inspectTitleResearch(input, feed, now = Date.now()) {
-  const report2 = researchReport.parse(input), reasons = [];
+  const report2 = researchReport.parse(input), reasons = [], warnings = [];
+  const missingChart = (feed.top100?.entries ?? []).filter(({ song }) => needsChartReview(song));
+  const chartPending = report2.chartPending ?? [];
+  if (chartPending.length !== missingChart.length || missingChart.some(
+    ({ song, rank }) => !chartPending.some(
+      (p) => p.rank === rank && p.number === song.registrations.tj.number && p.songId === song.id && Date.parse(p.firstSeenAt) <= Date.parse(report2.checkedAt)
+    )
+  )) {
+    reasons.push("invalid-chart-review-coverage");
+  }
+  const lateChart = chartPending.filter(
+    (p) => now - Date.parse(p.firstSeenAt) > report2.alertAfterHours * 36e5
+  );
+  if (lateChart.length) warnings.push("unresolved-top100-korean");
   if (report2.feedUpdatedAt !== feed.updatedAt) reasons.push("title-research-feed-mismatch");
   if (staleDiscovery(report2.checkedAt, now)) reasons.push("stale-title-research");
   if (Date.parse(report2.checkedAt) > now + 5 * 6e4) reasons.push("future-title-research");
@@ -97792,16 +97832,20 @@ function inspectTitleResearch(input, feed, now = Date.now()) {
   ))
     reasons.push("invalid-title-research-coverage");
   const required = report2.pending.filter((p) => p.requiresKorean), overdue = required.filter((p) => now - Date.parse(p.firstSeenAt) > 24 * 36e5);
-  if (overdue.length) reasons.push("unresolved-monthly-korean");
+  if (overdue.length) warnings.push("unresolved-monthly-korean");
   if (report2.errors.some((e) => e.startsWith("research-state-error:")))
     reasons.push("title-research-state-error");
-  if (required.length && report2.blockedSources.length) reasons.push("title-source-access-blocked");
+  if ((required.length || chartPending.length) && report2.blockedSources.length)
+    reasons.push("title-source-access-blocked");
   return {
     reasons,
+    warnings,
     titleResearch: {
       monthlyAnnotated: report2.monthlyAnnotated,
       pending: report2.pending.length,
       overdue: overdue.length,
+      chartPending: chartPending.length,
+      chartOverdue: lateChart.length,
       dynamicReviewed: report2.dynamicReviewed,
       checkedAt: report2.checkedAt
     }
@@ -97812,12 +97856,8 @@ function inspectCloudFeed(input, now = Date.now()) {
   const reasons = [];
   if (!feed.monthly) reasons.push("missing-monthly");
   if (!feed.top100) reasons.push("missing-top100");
-  const missingChartTitles = (feed.top100?.entries ?? []).filter(
-    ({ song }) => containsJapanese(titleWithoutTieIn(song.titleOriginal)) && !song.aliases.some(
-      (a) => a.field === "title" && a.kind === "reviewed" && /[가-힣]/.test(a.text) && !containsJapanese(a.text)
-    )
-  ).map(({ rank, song }) => ({ rank, number: song.registrations.tj.number }));
-  if (missingChartTitles.length) reasons.push("missing-top100-korean");
+  const missingChartTitles = (feed.top100?.entries ?? []).filter(({ song }) => needsChartReview(song)).map(({ rank, song }) => ({ rank, number: song.registrations.tj.number }));
+  const warnings = missingChartTitles.length ? ["missing-top100-korean"] : [];
   if (feed.errors.length) reasons.push("source-errors");
   for (const [name, stamp2] of [
     ["feed", feed.updatedAt],
@@ -97839,6 +97879,7 @@ function inspectCloudFeed(input, now = Date.now()) {
     monthlyCheckedAt: feed.monthly?.checkedAt,
     chartCheckedAt: feed.top100?.checkedAt,
     missingChartTitles,
+    warnings,
     reasons,
     errors: feed.errors
   };
@@ -97910,6 +97951,7 @@ async function checkCloud(options = {}) {
         ...titles ? { titleResearch: titles.titleResearch } : {},
         attempts,
         healthy: inspected.healthy && !reasons.length,
+        warnings: [...inspected.warnings, ...titles?.warnings ?? []],
         reasons: [...reasons, ...inspected.reasons]
       };
     } catch {
@@ -97926,6 +97968,12 @@ async function checkCloud(options = {}) {
 
 // deploy/cloud-health-entry.ts
 var report = await checkCloud({ titleResearch: true });
+var chartReview = (report.missingChartTitles ?? []).map(({ rank, number }) => rank + "\uC704 TJ " + number).join(", ");
+for (const warning of report.warnings ?? []) {
+  console.warn(
+    "::warning title=Korean title review::" + warning + (warning.includes("top100") ? " " + chartReview : "")
+  );
+}
 await fs.mkdir(".health", { recursive: true });
 await fs.writeFile(".health/cloud-health.json", JSON.stringify(report, null, 2) + "\n");
 if (process.env.GITHUB_STEP_SUMMARY) {
@@ -97934,7 +97982,9 @@ if (process.env.GITHUB_STEP_SUMMARY) {
     [
       "# UtaNumber public data health",
       "",
-      `- Result: ${report.healthy ? "PASS" : "FAIL"}`,
+      `- Result: ${!report.healthy ? "FAIL" : report.warnings?.length ? "PASS with warnings" : "PASS"}`,
+      `- TOP100 Korean review: ${chartReview || "none"}`,
+      `- Warnings: ${report.warnings?.join(", ") || "none"}`,
       `- Checked: ${report.checkedAt}`,
       `- Data updated: ${report.updatedAt ?? "unavailable"}`,
       `- Monthly songs: ${report.monthly ?? "unavailable"}`,

@@ -12,9 +12,7 @@ import { testPagesDelivery } from './pages-delivery-self-test.mjs';
 const release = path.dirname(fileURLToPath(import.meta.url));
 const read = async (name) =>
   JSON.parse(gunzipSync(await fs.readFile(path.join(release, name))).toString('utf8'));
-const seed = await read('seed.json.gz'),
-  state = await read('state.json.gz');
-const before = state['public/discovery.json'];
+const seed = await read('seed.json.gz');
 const fixtureMonth = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Seoul',
   year: 'numeric',
@@ -23,10 +21,101 @@ const fixtureMonth = new Intl.DateTimeFormat('sv-SE', {
 })
   .format(new Date())
   .slice(0, 7);
-assert.ok(
-  before?.monthly && before?.top100?.entries.length === 100,
-  'Last verified snapshot required',
-);
+// No production state, network, or live ranking in this test. The ranks and
+// dates below exist only in the disposable test directories.
+function offlineState() {
+  const checkedAt = '2026-01-01T00:00:00.000Z';
+  const sourceUrl = 'https://www.tjmedia.com/chart/top100';
+  const evidenceFile = 'offline-chart.json';
+  const numbers = Array.from({ length: 107 }, (_, i) => 6101 + i).filter(
+    (n) => ![6109, 6110, 6112, 6118, 6119, 6135, 6154, 6165].includes(n),
+  );
+  const catalog = new Map(
+    seed['data/catalog.json'].songs.map((s) => [s.registrations.tj.number, s]),
+  );
+  const songs = numbers.map((n) => {
+    const song = structuredClone(catalog.get(String(n)));
+    assert.ok(song, 'Missing offline catalogue identity ' + n);
+    return song;
+  });
+  // Reproduce the 2026-12-16 state: the full cast arrived without aliases.
+  const original = "うさぎラップ (リズム感のある者たちver.)('映画ちいかわ 人魚の島のひみつ' OST)";
+  const cast = 'うさぎ(CV:小澤亜李),モモンガ(CV:井口裕香),人魚(CV:大木咲絵子),人魚(CV:七瀬彩夏)';
+  songs.splice(13, 0, {
+    id: 'tj-90264',
+    workId: 'tj-record-90264',
+    artistId: 'offline-cast',
+    titleOriginal: original,
+    artistOriginal: cast,
+    titleKo: original,
+    artistKo: cast,
+    version: '공식 등록곡',
+    aliases: [],
+    localization: { title: 'pending', artist: 'pending' },
+    registrations: { tj: { status: 'registered', number: '90264' } },
+  });
+  const entries = songs.map((song, index) => {
+    Object.assign(song.registrations.tj, {
+      sourceUrl,
+      checkedAt,
+      evidenceFile,
+      sourceTitle: song.titleOriginal,
+      sourceArtist: song.artistOriginal,
+    });
+    return { rank: index + 1, song };
+  });
+  const rows = entries.map(({ rank, song }) => ({
+    rank,
+    number: song.registrations.tj.number,
+    title: song.titleOriginal,
+    artist: song.artistOriginal,
+  }));
+  const day = fixtureMonth + '-01';
+  const monthlySong = structuredClone(songs[0]);
+  const monthlyUrl = 'https://www.tjmedia.com/song/recent_song';
+  Object.assign(monthlySong.registrations.tj, {
+    sourceUrl: monthlyUrl,
+    evidenceFile: 'offline-monthly.json',
+  });
+  const monthlyRows = [{ ...rows[0], addedOn: day }];
+  const feed = {
+    schemaVersion: 1,
+    updatedAt: checkedAt,
+    lastAttemptAt: checkedAt,
+    archive: [],
+    schedule: { timezone: 'Asia/Seoul', hours: [6, 10, 14, 18, 22] },
+    errors: [],
+    top100: { checkedAt, startDate: day, endDate: day, sourceUrl, entries },
+    monthly: {
+      checkedAt,
+      month: fixtureMonth,
+      sourceUrl: monthlyUrl,
+      totalFetched: 1,
+      unclassifiedCount: 0,
+      entries: [{ song: monthlySong, addedOn: day }],
+    },
+  };
+  return {
+    'public/discovery.json': feed,
+    'data/discovery/snapshot.json': structuredClone(feed),
+    'data/discovery/classification.json': {},
+    'data/evidence/offline-chart.json': { company: 'tj', url: sourceUrl, checkedAt, rows },
+    'data/discovery/history/offline-chart.json': { sourceUrl, checkedAt, rows },
+    'data/evidence/offline-monthly.json': {
+      company: 'tj',
+      url: monthlyUrl,
+      checkedAt,
+      rows: monthlyRows,
+    },
+    'data/discovery/history/offline-monthly.json': {
+      sourceUrl: monthlyUrl,
+      checkedAt,
+      rows: monthlyRows,
+    },
+  };
+}
+const state = offlineState(),
+  before = state['public/discovery.json'];
 const manifest = JSON.parse(await fs.readFile(path.join(release, 'cloud-build.json'), 'utf8'));
 for (const output of manifest.outputs) {
   const hash = crypto
@@ -58,6 +147,7 @@ globalThis.fetch=async(input,options={})=>{
  if(u.origin==='https://tracert7.github.io'&&u.pathname==='/utanumber-data/title-research.json')return new Response(fs.readFileSync('public/title-research.json','utf8'),{headers:{'content-type':'application/json','access-control-allow-origin':'*'}});
  if(u.hostname.endsWith('.tistory.com')){
   if(u.pathname==='/robots.txt')return new Response('User-agent: *\nDisallow: /search/\nAllow: /\n');
+  if(rows.mode==='partial-title')return new Response('<rss><channel></channel></rss>');
   // A real formerly-pending TJ identity, replayed only inside this isolated test.
   if(u.hostname==='j-pop-playlist.tistory.com'&&u.pathname==='/341')return new Response('<div class="contents_style"><blockquote>마르시<br>マルシィ</blockquote><table><tr><td>곡명</td><td>가수명</td></tr><tr><td>アリカ<br>있는 곳</td><td>マルシィ<br>마르시</td></tr></table></div>');
   return new Response('<rss><channel></channel></rss>');
@@ -76,7 +166,14 @@ globalThis.fetch=async(input,options={})=>{
 };
 `;
 const notes = [];
-for (const mode of ['normal', 'zero-monthly', 'title-research', 'monthly-failure', 'blocked']) {
+for (const mode of [
+  'normal',
+  'zero-monthly',
+  'title-research',
+  'partial-title',
+  'monthly-failure',
+  'blocked',
+]) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'utanumber-cloud-fixture-'));
   try {
     const input = structuredClone(seed),
@@ -123,7 +220,7 @@ for (const mode of ['normal', 'zero-monthly', 'title-research', 'monthly-failure
           unclassifiedCount: 0,
           entries: [],
         };
-    if (mode === 'title-research') {
+    if (mode === 'title-research' || mode === 'partial-title') {
       input['data/catalog.json'].songs = input['data/catalog.json'].songs.filter(
         (s) => s.registrations.tj.number !== '90216',
       );
@@ -170,6 +267,9 @@ for (const mode of ['normal', 'zero-monthly', 'title-research', 'monthly-failure
     const numbers = new Set(monthly.map((row) => row.pro));
     const extra = chart.find((row) => !numbers.has(row.pro));
     if (extra) monthly.push({ ...extra, publishdate: fixtureMonth + '-01' });
+    if (mode === 'partial-title') {
+      chart[2] = { pro: '90216', indexTitle: 'アリカ', indexSong: 'マルシィ', rank: 3 };
+    }
     if (mode === 'title-research') {
       // This case tests exact-title research and persistence, not the live
       // queue's scheduling. Other pending monthly songs can spend the normal
@@ -241,7 +341,7 @@ for (const mode of ['normal', 'zero-monthly', 'title-research', 'monthly-failure
     const feed = JSON.parse(await fs.readFile(path.join(root, 'public/discovery.json'), 'utf8'));
     const calls = JSON.parse(await fs.readFile(path.join(root, 'fixture-calls.json'), 'utf8'));
     assert.equal(feed.top100.entries.length, 100);
-    if (mode === 'normal' || mode === 'zero-monthly' || mode === 'title-research') {
+    if (['normal', 'zero-monthly', 'title-research', 'partial-title'].includes(mode)) {
       assert.equal(refreshed.status, 0, refreshed.stdout + refreshed.stderr);
       assert.equal(feed.errors.length, 0);
       assert.equal(feed.monthly.entries.length, mode === 'zero-monthly' ? 0 : monthly.length);
@@ -276,6 +376,34 @@ for (const mode of ['normal', 'zero-monthly', 'title-research', 'monthly-failure
         await fs.readFile(path.join(root, '.health/cloud-health.json'), 'utf8'),
       );
       assert.equal(health.healthy, true);
+      const group = feed.top100.entries[13].song;
+      assert.equal(group.registrations.tj.number, '90264');
+      assert.equal(group.titleKo, '우사기 랩 (리듬감 있는 자들 ver.)');
+      assert.ok(
+        group.aliases.some(
+          (a) => a.field === 'title' && a.kind === 'reviewed' && a.text === '우사기 랩',
+        ),
+      );
+      assert.equal(group.registrations.tj.sourceArtist, chart[13].indexSong);
+      if (mode === 'partial-title') {
+        assert.deepEqual(health.missingChartTitles, [{ rank: 3, number: '90216' }]);
+        assert.deepEqual(health.warnings, ['missing-top100-korean']);
+        const persisted = JSON.parse(
+          gunzipSync(await fs.readFile(path.join(root, 'state.json.gz'))).toString('utf8'),
+        );
+        const pending = persisted['public/title-research.json'].chartPending;
+        assert.equal(pending.length, 1);
+        assert.equal(pending[0].number, '90216');
+        assert.equal(pending[0].rank, 3);
+        assert.equal(pending[0].status, 'not-found');
+        const repeated = run('refresh.mjs');
+        assert.equal(repeated.status, 0, repeated.stdout + repeated.stderr);
+        const later = JSON.parse(
+          await fs.readFile(path.join(root, 'public/title-research.json'), 'utf8'),
+        );
+        assert.deepEqual(later.chartPending, pending);
+        assert.equal(run('monitor.mjs').status, 0);
+      } else assert.deepEqual(health.missingChartTitles, []);
       if (mode === 'title-research') {
         const entry = feed.monthly.entries.find((e) => e.song.id === 'fixture-research-90216');
         assert.ok(
@@ -356,7 +484,11 @@ for (const mode of ['normal', 'zero-monthly', 'title-research', 'monthly-failure
         const persisted = JSON.parse(
           gunzipSync(await fs.readFile(path.join(root, 'state.json.gz'))).toString('utf8'),
         );
-        assert.equal(persisted['data/discovery/request-state.json'].blocked.status, 403);
+        assert.equal(
+          persisted['data/discovery/request-state.json'].blocked.status,
+          403,
+          refreshed.stdout + refreshed.stderr,
+        );
         assert.equal(persisted['data/discovery/request-state.json'].blocked.path, '/robots.txt');
         const second = run('refresh.mjs');
         assert.equal(second.status, 1);
