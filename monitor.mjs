@@ -97761,6 +97761,7 @@ function needsChartReview(song) {
 // scripts/lib/cloud-health.ts
 var cloudEndpoint = "https://tracert7.github.io/utanumber-data/discovery.json";
 var titleResearchEndpoint = "https://tracert7.github.io/utanumber-data/title-research.json";
+var lossReason = z3.enum(["artist-changed", "title-or-version-changed", "reviewed-alias-missing"]).optional();
 var researchReport = z3.object({
   schemaVersion: z3.literal(1),
   checkedAt: z3.string().datetime(),
@@ -97776,7 +97777,8 @@ var researchReport = z3.object({
       number: z3.string().regex(/^\d+$/),
       firstSeenAt: z3.string().datetime(),
       status: z3.enum(["pending", "not-found", "ambiguous", "access-blocked", "error"]),
-      requiresKorean: z3.literal(true)
+      requiresKorean: z3.literal(true),
+      lostReview: lossReason
     })
   ).max(100).optional(),
   pending: z3.array(
@@ -97785,7 +97787,8 @@ var researchReport = z3.object({
       number: z3.string().regex(/^\d+$/),
       status: z3.string(),
       firstSeenAt: z3.string().datetime(),
-      requiresKorean: z3.boolean()
+      requiresKorean: z3.boolean(),
+      lostReview: lossReason
     })
   ),
   errors: z3.array(z3.string()),
@@ -97832,6 +97835,11 @@ function inspectTitleResearch(input, feed, now = Date.now()) {
   ))
     reasons.push("invalid-title-research-coverage");
   const required = report2.pending.filter((p) => p.requiresKorean), overdue = required.filter((p) => now - Date.parse(p.firstSeenAt) > 24 * 36e5);
+  const losses = /* @__PURE__ */ new Map();
+  for (const item of [...required, ...chartPending]) {
+    if (item.lostReview) losses.set(item.number, item.lostReview);
+  }
+  if (losses.size) warnings.push("lost-reviewed-korean");
   if (overdue.length) warnings.push("unresolved-monthly-korean");
   if (report2.errors.some((e) => e.startsWith("research-state-error:")))
     reasons.push("title-research-state-error");
@@ -97846,6 +97854,8 @@ function inspectTitleResearch(input, feed, now = Date.now()) {
       overdue: overdue.length,
       chartPending: chartPending.length,
       chartOverdue: lateChart.length,
+      monthlyMissing: required.map((p) => p.number),
+      lostReviews: [...losses].map(([number, cause]) => ({ number, cause })),
       dynamicReviewed: report2.dynamicReviewed,
       checkedAt: report2.checkedAt
     }
@@ -97969,10 +97979,11 @@ async function checkCloud(options = {}) {
 // deploy/cloud-health-entry.ts
 var report = await checkCloud({ titleResearch: true });
 var chartReview = (report.missingChartTitles ?? []).map(({ rank, number }) => rank + "\uC704 TJ " + number).join(", ");
+var monthlyReview = report.titleResearch?.monthlyMissing.map((n) => "TJ " + n).join(", ");
+var lostReview = report.titleResearch?.lostReviews.map((r) => "TJ " + r.number + " (" + r.cause + ")").join(", ");
 for (const warning of report.warnings ?? []) {
-  console.warn(
-    "::warning title=Korean title review::" + warning + (warning.includes("top100") ? " " + chartReview : "")
-  );
+  const details = warning === "lost-reviewed-korean" ? lostReview : warning.includes("top100") ? chartReview : monthlyReview;
+  console.warn("::warning title=Korean title review::" + warning + " " + (details ?? ""));
 }
 await fs.mkdir(".health", { recursive: true });
 await fs.writeFile(".health/cloud-health.json", JSON.stringify(report, null, 2) + "\n");
@@ -97984,6 +97995,8 @@ if (process.env.GITHUB_STEP_SUMMARY) {
       "",
       `- Result: ${!report.healthy ? "FAIL" : report.warnings?.length ? "PASS with warnings" : "PASS"}`,
       `- TOP100 Korean review: ${chartReview || "none"}`,
+      `- Monthly Japanese titles pending: ${monthlyReview || "none"}`,
+      `- Previously reviewed titles missing: ${lostReview || "none"}`,
       `- Warnings: ${report.warnings?.join(", ") || "none"}`,
       `- Checked: ${report.checkedAt}`,
       `- Data updated: ${report.updatedAt ?? "unavailable"}`,

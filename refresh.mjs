@@ -97602,7 +97602,7 @@ var discovery_researched_titles_ko_default = {
 };
 
 // src/title-text.ts
-var removeZeroWidthSpaces = (text) => text.replace(/\u200b/g, "");
+var stripDisplayControls = (text) => text.replace(/[\u200b\ufeff\ufe0e\ufe0f]/gu, "");
 var containsJapanese = (text) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text);
 function titleWithoutTieIn(text) {
   let output = "", depth = 0, start = 0;
@@ -97639,14 +97639,14 @@ var allTitles = [...researchedTitles, ...discoveryResearchedTitles];
 if (new Set(allTitles.map((e) => e.number)).size !== allTitles.length)
   throw Error("Duplicate discovery/base title record");
 var byNumber = new Map(allTitles.map((entry) => [entry.number, entry]));
-var identityArtist = (text) => normalize(removeZeroWidthSpaces(text));
-var identityTitle = (text) => normalize(titleWithoutTieIn(removeZeroWidthSpaces(text)));
+var identityArtist = (text) => normalize(stripDisplayControls(text));
+var identityTitle = (text) => normalize(titleWithoutTieIn(stripDisplayControls(text)));
 function matchesReview(song, entry) {
   if (entry.songId !== song.id || entry.number !== song.registrations.tj.number || identityTitle(entry.titleOriginal) !== identityTitle(song.titleOriginal))
     return false;
   const credits = entry.alternateCredits;
   if (!credits) return identityArtist(entry.artistOriginal) === identityArtist(song.artistOriginal);
-  const exact = (text) => removeZeroWidthSpaces(text).normalize("NFKC").trim();
+  const exact = (text) => stripDisplayControls(text).normalize("NFKC").trim();
   return credits.version === song.version && [entry.artistOriginal, ...credits.artists].some(
     (credit) => exact(credit) === exact(song.artistOriginal)
   );
@@ -102918,8 +102918,8 @@ var pair = (s) => {
   const parts = lines2(s), original = parts.find((x) => !/[가-힣]/.test(x)), ko = parts.find((x) => /[가-힣]/.test(x));
   return original ? { original, ko } : null;
 };
-var titleSourceIdentity = (s) => titleWithoutTieIn(s).normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
-var artistSourceIdentity = (s) => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+var titleSourceIdentity = (s) => titleWithoutTieIn(stripDisplayControls(s)).normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+var artistSourceIdentity = (s) => stripDisplayControls(s).normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
 var exactSourceMatch = (song, candidate) => titleSourceIdentity(song.titleOriginal) === titleSourceIdentity(candidate.titleOriginal) && artistSourceIdentity(song.artistOriginal) === artistSourceIdentity(candidate.artistOriginal);
 function safeKoreanTitle(text) {
   text = titleWithoutTieIn(text);
@@ -103068,7 +103068,33 @@ var stateSchema = z3.object({
     z3.object({ at: z3.string().datetime(), candidates: z3.array(candidateSchema) }).strict()
   )
 }).strict();
-var identity = (s) => crypto3.createHash("sha256").update([s.id, s.titleOriginal, s.artistOriginal, s.version].join("\0")).digest("hex").slice(0, 24);
+var reviewKey = (id, title, artist, version) => crypto3.createHash("sha256").update(
+  [id, stripDisplayControls(title).trim(), stripDisplayControls(artist).trim(), version].join(
+    "\0"
+  )
+).digest("hex").slice(0, 24);
+var identity = (s) => reviewKey(s.id, s.titleOriginal, s.artistOriginal, s.version);
+function reindexQueue(queue) {
+  const result = {};
+  for (const item of Object.values(queue)) {
+    const key = reviewKey(item.songId, item.titleOriginal, item.artistOriginal, item.version);
+    const existing = result[key];
+    if (!existing) {
+      result[key] = item;
+      continue;
+    }
+    if (existing.number !== item.number) throw Error("Conflicting TJ numbers in title queue");
+    const newer = Date.parse(existing.lastAttemptAt ?? existing.firstSeenAt) >= Date.parse(item.lastAttemptAt ?? item.firstSeenAt) ? existing : item;
+    const next = [existing.nextAttemptAt, item.nextAttemptAt].filter((t) => !!t).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+    result[key] = {
+      ...newer,
+      attempts: existing.attempts + item.attempts,
+      firstSeenAt: Date.parse(existing.firstSeenAt) < Date.parse(item.firstSeenAt) ? existing.firstSeenAt : item.firstSeenAt,
+      nextAttemptAt: next
+    };
+  }
+  return result;
+}
 var hasKorean = (s) => [
   s.localization?.title === "reviewed" || s.localization?.title === "official-reading" ? s.titleKo : "",
   ...s.aliases.filter((a) => a.kind === "reviewed" && a.field === "title").map((a) => a.text)
@@ -103098,7 +103124,19 @@ var applyDynamic = (song, state) => {
   const entry = state.entries.find((e) => dynamicMatch(song, e));
   return entry ? applyResearchedEntry(song, entry) : song;
 };
-function summarizeTitleResearch(feed2, state, at = (/* @__PURE__ */ new Date()).toISOString(), requests = 0, errors = []) {
+function summarizeTitleResearch(feed2, state, at = (/* @__PURE__ */ new Date()).toISOString(), requests = 0, errors = [], previous) {
+  const prior = new Map(
+    discoverySongs(previous ?? null).map((s) => [s.registrations.tj.number, s])
+  );
+  const lostReview = (song) => {
+    const old = prior.get(song.registrations.tj.number);
+    if (!old || !hasKorean(old) || !needsChartReview(song)) return;
+    if (song.version !== old.version || titleSourceIdentity(old.titleOriginal) !== titleSourceIdentity(song.titleOriginal))
+      return "title-or-version-changed";
+    if (artistSourceIdentity(old.artistOriginal) !== artistSourceIdentity(song.artistOriginal))
+      return "artist-changed";
+    return "reviewed-alias-missing";
+  };
   const pendingItem = (song) => {
     const q = state.queue[identity(song)];
     return {
@@ -103110,6 +103148,7 @@ function summarizeTitleResearch(feed2, state, at = (/* @__PURE__ */ new Date()).
       firstSeenAt: q?.firstSeenAt ?? at,
       nextAttemptAt: q?.nextAttemptAt ?? at,
       reason: q?.reason ?? "Awaiting source research",
+      lostReview: lostReview(song),
       requiresKorean: containsJapanese(titleWithoutTieIn(song.titleOriginal))
     };
   };
@@ -103146,6 +103185,7 @@ async function researchDiscoveryTitles(feed2, options = {}) {
       await writeJson(filename, options.dryRun ? { ...initial, sources: state.sources } : state);
     };
     const client = new TitleSourceClient(state.sources, save, options.fetcher, now, options.wait);
+    state.queue = reindexQueue(state.queue);
     const transform = () => {
       feed2.archive = feed2.archive.map((s) => applyDynamic(s, state));
       for (const list of [feed2.monthly, feed2.top100])
@@ -103212,7 +103252,7 @@ async function researchDiscoveryTitles(feed2, options = {}) {
       return candidates;
     };
     const search = async (site, song) => {
-      const url = site.origin + "/search/" + encodeURIComponent(titleWithoutTieIn(song.titleOriginal));
+      const url = site.origin + "/search/" + encodeURIComponent(titleWithoutTieIn(stripDisplayControls(song.titleOriginal)));
       let links;
       try {
         const result = await client.get(site, url);
@@ -103233,9 +103273,14 @@ async function researchDiscoveryTitles(feed2, options = {}) {
       return found;
     };
     let processed = 0;
-    for (const song of songs) {
+    const priority = (s) => {
+      if (!monthlyIds.has(s.id) && !ranked.has(identity(s))) return 2;
+      return containsJapanese(titleWithoutTieIn(s.titleOriginal)) ? 0 : 1;
+    };
+    const lastAttempt = (s) => Date.parse(state.queue[identity(s)]?.lastAttemptAt ?? "1970-01-01T00:00:00Z");
+    const waiting = songs.filter((s) => state.queue[identity(s)] && needsResearch(s)).sort((a, b) => priority(a) - priority(b) || lastAttempt(a) - lastAttempt(b));
+    for (const song of waiting) {
       const q = state.queue[identity(song)];
-      if (!q || !needsResearch(song)) continue;
       if (processed >= title_research_sources_default.maxSongsPerRun || client.count >= title_research_sources_default.maxRequestsPerRun) break;
       if (options.forceSongIds && !options.forceSongIds.includes(song.id)) continue;
       if (q.nextAttemptAt && Date.parse(q.nextAttemptAt) > now()) continue;
@@ -103334,7 +103379,14 @@ async function researchDiscoveryTitles(feed2, options = {}) {
     );
     for (const url of keys.slice(80)) delete state.cache[url];
     await save();
-    const summary = summarizeTitleResearch(feed2, state, at(), client.count, errors);
+    const summary = summarizeTitleResearch(
+      feed2,
+      state,
+      at(),
+      client.count,
+      errors,
+      options.previous
+    );
     if (!options.dryRun) {
       await writeJson(root2 + "/title-research-report.json", summary);
       await writeJson("public/title-research.json", summary);
@@ -103357,15 +103409,16 @@ function parseRows(items, part, month) {
   const result = items.map((item) => {
     const row = {
       number: clean(item.pro),
-      title: clean(item.indexTitle),
-      artist: clean(item.indexSong)
+      // Keep provider strings verbatim for sourceTitle, sourceArtist and evidence.
+      title: typeof item.indexTitle === "string" ? item.indexTitle : "",
+      artist: typeof item.indexSong === "string" ? item.indexSong : ""
     };
-    if (!/^\d{1,7}$/.test(row.number) || !row.title || !row.artist || seen.has(row.number))
+    if (!/^\d{1,7}$/.test(row.number) || !stripDisplayControls(row.title).trim() || !stripDisplayControls(row.artist).trim() || seen.has(row.number))
       throw Error("Missing/duplicate TJ metadata");
     seen.add(row.number);
     if (part === "monthly") {
       row.addedOn = clean(item.publishdate);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(row.addedOn) || !row.addedOn.startsWith(month + "-"))
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(row.addedOn) || !row.addedOn.startsWith(month + "-") || !Number.isFinite(Date.parse(row.addedOn)) || new Date(row.addedOn).toISOString().slice(0, 10) !== row.addedOn)
         throw Error("Monthly publish date missing or outside requested month");
     } else {
       row.rank = Number(item.rank);
@@ -103380,13 +103433,13 @@ function parseRows(items, part, month) {
   return result;
 }
 function localizeRow(row, known, artists, _retiredMeanings, checkedAt, evidenceFile, sourceUrl) {
-  const artist = removeZeroWidthSpaces(row.artist).trim();
-  const title = removeZeroWidthSpaces(row.title).trim();
+  const artist = clean(stripDisplayControls(row.artist));
+  const title = clean(stripDisplayControls(row.title));
   const sameArtist = !!known && sameRecordingArtist(known, row);
   const main5 = titleWithoutTieIn(title);
-  const movieRecordingMatches = sameArtist && known?.version === "Movie ver." && known.registrations.tj.number === row.number && main5 === titleWithoutTieIn(removeZeroWidthSpaces(known.registrations.tj.sourceTitle ?? "")) && /[(（]movie ver\.[)）]$/i.test(main5) && main5.replace(/[(（]movie ver\.[)）]$/i, "").trim() === known.titleOriginal;
+  const movieRecordingMatches = sameArtist && known?.version === "Movie ver." && known.registrations.tj.number === row.number && main5 === titleWithoutTieIn(stripDisplayControls(known.registrations.tj.sourceTitle ?? "")) && /[(（]movie ver\.[)）]$/i.test(main5) && main5.replace(/[(（]movie ver\.[)）]$/i, "").trim() === known.titleOriginal;
   const displayOriginal = movieRecordingMatches ? known.titleOriginal : title;
-  const sameTitle = sameArtist && normalize(titleWithoutTieIn(removeZeroWidthSpaces(known.titleOriginal))) === normalize(titleWithoutTieIn(displayOriginal));
+  const sameTitle = sameArtist && normalize(titleWithoutTieIn(stripDisplayControls(known.titleOriginal))) === normalize(titleWithoutTieIn(displayOriginal));
   const titleDraft = kanaReadingDraft(mainTitle(displayOriginal)), artistDraft = kanaReadingDraft(artist);
   const artistName = artists.get(normalize(artist));
   const aliases = (known?.aliases ?? []).filter(
@@ -103474,7 +103527,10 @@ async function refreshDiscovery({ dryRun = false, now = /* @__PURE__ */ new Date
   await lockHandle.close();
   try {
     const day = koreanDate(now), month = day.slice(0, 7), runId = now.toISOString().replace(/[:.]/g, "-");
-    const previous = await fs7.readFile(root3 + "/snapshot.json", "utf8").then((raw) => discoverySchema.parse(JSON.parse(raw))).catch(() => null);
+    const previous = await fs7.readFile(root3 + "/snapshot.json", "utf8").then((raw) => discoverySchema.parse(JSON.parse(raw))).catch((error) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
     const feed2 = {
       schemaVersion: 1,
       updatedAt: previous?.updatedAt ?? now.toISOString(),
@@ -103715,7 +103771,11 @@ async function refreshDiscovery({ dryRun = false, now = /* @__PURE__ */ new Date
     if (improved) feed2.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
     feed2.archive = discoverySongs(feed2).map(applyTitlePolicy);
     try {
-      await researchDiscoveryTitles(feed2, { dryRun, allowRequests: feed2.errors.length === 0 });
+      await researchDiscoveryTitles(feed2, {
+        dryRun,
+        allowRequests: feed2.errors.length === 0,
+        previous
+      });
     } catch (error) {
       const summary = summarizeTitleResearch(
         feed2,
@@ -103767,6 +103827,24 @@ if (process.argv[1] && path3.basename(fileURLToPath(import.meta.url)) === "refre
 import fs8 from "node:fs/promises";
 import path4 from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
+function verifyListEvidence(list, source2) {
+  if (source2.checkedAt !== list.checkedAt || source2.sourceUrl !== list.sourceUrl) {
+    throw Error("Discovery list evidence timestamp or URL mismatch");
+  }
+  const rows2 = new Map(source2.rows.map((row) => [row.number, row]));
+  if (rows2.size !== source2.rows.length) throw Error("Duplicate TJ number in list evidence");
+  const filename2 = list.entries[0]?.song.registrations.tj.evidenceFile;
+  for (const item of list.entries) {
+    const r = item.song.registrations.tj;
+    const row = rows2.get(r.number);
+    if (!row || r.evidenceFile !== filename2 || r.checkedAt !== list.checkedAt || r.sourceUrl !== list.sourceUrl || row.title !== r.sourceTitle || row.artist !== r.sourceArtist)
+      throw Error("Official metadata mismatch: TJ " + r.number);
+    if ("rank" in item ? row.rank !== item.rank : row.addedOn !== item.addedOn)
+      throw Error(
+        ("rank" in item ? "Official chart rank mismatch" : "Official monthly addition date mismatch") + ": TJ " + r.number
+      );
+  }
+}
 async function validateDiscovery() {
   const feed2 = discoverySchema.parse(
     JSON.parse(await fs8.readFile("public/discovery.json", "utf8"))
@@ -103779,31 +103857,13 @@ async function validateDiscovery() {
     ))
       throw Error(`Discovery evidence mismatch: ${song.id}`);
   }
-  if (feed2.top100) {
-    const source2 = JSON.parse(
-      await fs8.readFile(
-        "data/discovery/history/" + feed2.top100.entries[0].song.registrations.tj.evidenceFile,
-        "utf8"
-      )
+  for (const list of [feed2.top100, feed2.monthly]) {
+    if (!list?.entries.length) continue;
+    const file = list.entries[0].song.registrations.tj.evidenceFile;
+    verifyListEvidence(
+      list,
+      JSON.parse(await fs8.readFile("data/discovery/history/" + file, "utf8"))
     );
-    for (const entry of feed2.top100.entries)
-      if (!source2.rows.some(
-        (row) => row.number === entry.song.registrations.tj.number && row.rank === entry.rank
-      ))
-        throw Error("Official chart rank mismatch");
-  }
-  if (feed2.monthly?.entries.length) {
-    const source2 = JSON.parse(
-      await fs8.readFile(
-        "data/discovery/history/" + feed2.monthly.entries[0].song.registrations.tj.evidenceFile,
-        "utf8"
-      )
-    );
-    for (const entry of feed2.monthly.entries)
-      if (!source2.rows.some(
-        (row) => row.number === entry.song.registrations.tj.number && row.addedOn === entry.addedOn
-      ))
-        throw Error("Official monthly addition date mismatch");
   }
   console.log(
     JSON.stringify({
@@ -103867,9 +103927,12 @@ var keep = /* @__PURE__ */ new Set([
 ]);
 for (const song of discoverySongs(feed))
   keep.add("data/evidence/" + song.registrations.tj.evidenceFile);
-for (const list of [feed.monthly, feed.top100])
-  if (list?.entries.length)
-    keep.add("data/discovery/history/" + list.entries[0].song.registrations.tj.evidenceFile);
+for (const list of [feed.monthly, feed.top100]) {
+  if (!list?.entries.length) continue;
+  const file = list.entries[0].song.registrations.tj.evidenceFile;
+  keep.add("data/discovery/history/" + file);
+  keep.add("data/evidence/" + file);
+}
 var files = {};
 for (const name of keep) {
   if (!allowed(name)) throw Error("Unexpected output state path");

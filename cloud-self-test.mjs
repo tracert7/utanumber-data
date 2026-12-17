@@ -171,6 +171,8 @@ for (const mode of [
   'zero-monthly',
   'title-research',
   'partial-title',
+  'credit-drift',
+  'incomplete-chart',
   'monthly-failure',
   'blocked',
 ]) {
@@ -267,6 +269,14 @@ for (const mode of [
     const numbers = new Set(monthly.map((row) => row.pro));
     const extra = chart.find((row) => !numbers.has(row.pro));
     if (extra) monthly.push({ ...extra, publishdate: fixtureMonth + '-01' });
+    if (mode === 'incomplete-chart') chart.pop();
+    if (mode === 'credit-drift') {
+      // Reproduce a batch of noisy TJ metadata without changing any recordings.
+      for (const row of chart.slice(0, 60)) {
+        row.indexTitle = '\u200b' + row.indexTitle + '\ufe0f';
+        row.indexSong = '\ufeff' + row.indexSong + '\ufe0e';
+      }
+    }
     if (mode === 'partial-title') {
       chart[2] = { pro: '90216', indexTitle: 'アリカ', indexSong: 'マルシィ', rank: 3 };
     }
@@ -341,7 +351,9 @@ for (const mode of [
     const feed = JSON.parse(await fs.readFile(path.join(root, 'public/discovery.json'), 'utf8'));
     const calls = JSON.parse(await fs.readFile(path.join(root, 'fixture-calls.json'), 'utf8'));
     assert.equal(feed.top100.entries.length, 100);
-    if (['normal', 'zero-monthly', 'title-research', 'partial-title'].includes(mode)) {
+    if (
+      ['normal', 'zero-monthly', 'title-research', 'partial-title', 'credit-drift'].includes(mode)
+    ) {
       assert.equal(refreshed.status, 0, refreshed.stdout + refreshed.stderr);
       assert.equal(feed.errors.length, 0);
       assert.equal(feed.monthly.entries.length, mode === 'zero-monthly' ? 0 : monthly.length);
@@ -404,6 +416,38 @@ for (const mode of [
         assert.deepEqual(later.chartPending, pending);
         assert.equal(run('monitor.mjs').status, 0);
       } else assert.deepEqual(health.missingChartTitles, []);
+      if (mode === 'credit-drift') {
+        // An unknown performer must never inherit a group title. Warn with
+        // the number and reason, then recover if the approved cast returns.
+        const updateCast = async (credit) => {
+          fixture.chart[13].indexSong = credit;
+          await fs.writeFile(path.join(root, 'fixture.json'), JSON.stringify(fixture));
+          for (const file of ['refresh.mjs', 'monitor.mjs']) {
+            const result = run(file);
+            assert.ifError(result.error);
+            assert.equal(result.status, 0, result.stdout + result.stderr);
+          }
+          return {
+            report: JSON.parse(
+              await fs.readFile(path.join(root, '.health/cloud-health.json'), 'utf8'),
+            ),
+            current: JSON.parse(await fs.readFile(path.join(root, 'public/discovery.json'), 'utf8'))
+              .top100.entries[13].song,
+          };
+        };
+        const unknown = await updateCast('別の歌手');
+        assert.deepEqual(unknown.report.missingChartTitles, [{ number: '90264', rank: 14 }]);
+        assert.deepEqual(unknown.report.titleResearch.lostReviews, [
+          { number: '90264', cause: 'artist-changed' },
+        ]);
+        assert.ok(unknown.report.warnings.includes('lost-reviewed-korean'));
+        assert.equal(unknown.current.artistOriginal, '別の歌手');
+        assert.ok(!unknown.current.aliases.some((a) => a.text.includes('우사기 랩')));
+        const restored = await updateCast('うさぎ(CV:小澤亜李),モモンガ(CV:井口裕香) 他2名');
+        assert.equal(restored.current.titleKo, group.titleKo);
+        assert.deepEqual(restored.report.warnings, []);
+        assert.equal(restored.current.aliases.filter((a) => a.text === '우사기 랩').length, 1);
+      }
       if (mode === 'title-research') {
         const entry = feed.monthly.entries.find((e) => e.song.id === 'fixture-research-90216');
         assert.ok(
@@ -467,11 +511,26 @@ for (const mode of [
       });
     } else {
       assert.equal(refreshed.status, 1, refreshed.stdout + refreshed.stderr);
-      assert.deepEqual(
-        feed.monthly,
-        before.monthly,
-        'Failed list must keep verified numbers/dates/timestamp',
-      );
+      if (mode === 'incomplete-chart') {
+        assert.deepEqual(
+          feed.top100,
+          before.top100,
+          '99 ranks must not replace the last complete chart',
+        );
+        assert.ok(
+          feed.errors.some((e) => e.part === 'top100' && e.message.includes('Incomplete TOP100')),
+        );
+        assert.equal(feed.monthly.entries.length, monthly.length);
+        assert.ok(Date.parse(feed.monthly.checkedAt) > Date.parse(before.monthly.checkedAt));
+      } else {
+        assert.deepEqual(
+          feed.monthly,
+          before.monthly,
+          'Failed list must keep verified numbers/dates/timestamp',
+        );
+        if (mode === 'monthly-failure')
+          assert.ok(Date.parse(feed.top100.checkedAt) > Date.parse(before.top100.checkedAt));
+      }
       assert.ok(feed.errors.length);
       const monitored = run('monitor.mjs');
       assert.equal(monitored.status, 1, 'Failure must still alert');
@@ -497,7 +556,7 @@ for (const mode of [
       }
       notes.push({
         case: mode,
-        lastGoodMonthlyPreserved: true,
+        preserved: mode === 'blocked' ? 'both' : mode === 'incomplete-chart' ? 'top100' : 'monthly',
         monitorRejected: true,
         requests: calls.length,
       });
