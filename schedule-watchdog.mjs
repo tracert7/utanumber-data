@@ -5,6 +5,7 @@ import { gunzipSync } from "node:zlib";
 
 // scripts/lib/schedule-recovery.ts
 var HOURS = [6, 10, 14, 18, 22];
+var RECOVERY_GRACE_MS = 20 * 6e4;
 var emptyLedger = () => ({ version: 1, receipts: {}, attempts: {} });
 function slots(now) {
   const day = new Date(now + 9 * 36e5).toISOString().slice(0, 10);
@@ -12,6 +13,9 @@ function slots(now) {
     key: `${day}-${hour}`,
     start: Date.parse(`${day}T${String(hour).padStart(2, "0")}:17:00+09:00`)
   }));
+}
+function activeSlot(now) {
+  return slots(now).filter((s) => s.start <= now).at(-1) ?? slots(now - 864e5).at(-1);
 }
 function planRecovery(now, input, runs, feed2, blocked) {
   if (input.version !== 1 || !input.receipts || !input.attempts)
@@ -34,25 +38,26 @@ function planRecovery(now, input, runs, feed2, blocked) {
         };
     }
   }
-  const due = windows.filter((s) => s.start + 20 * 6e4 <= now);
-  const latest = due.at(-1);
+  const current = activeSlot(now);
+  const due = windows.filter((s) => s.start + RECOVERY_GRACE_MS <= now);
   const missed = due.filter((s) => !ledger2.receipts[s.key]).map((s) => s.key);
   const result = {
     ledger: ledger2,
     missed,
     completedToday: today.filter((s) => ledger2.receipts[s.key]).length,
-    target: latest?.key,
+    target: current.key,
     action: "none",
     reason: ""
   };
-  if (!latest || ledger2.receipts[latest.key])
-    return { ...result, reason: "latest-slot-complete-or-not-due" };
+  if (now < current.start + RECOVERY_GRACE_MS)
+    return { ...result, reason: "current-slot-in-grace-period" };
+  if (ledger2.receipts[current.key]) return { ...result, reason: "latest-slot-complete-or-not-due" };
   if (blocked) return { ...result, reason: "provider-block-preserved" };
   if (runs.some(
     (r) => r.name === "Refresh and publish UtaNumber data" && r.status !== "completed" && now - Date.parse(r.created_at) < 45 * 6e4
   ))
     return { ...result, reason: "refresh-already-running" };
-  const previous = ledger2.attempts[latest.key];
+  const previous = ledger2.attempts[current.key];
   if (previous && (previous.count >= 2 || now - Date.parse(previous.at) < 60 * 6e4))
     return { ...result, reason: "bounded-attempts-or-cooldown" };
   return { ...result, action: "dispatch", reason: "latest-slot-missing" };

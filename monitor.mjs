@@ -97740,6 +97740,7 @@ async function readBoundedJson(response, maxBytes) {
 
 // scripts/lib/schedule-recovery.ts
 var HOURS = [6, 10, 14, 18, 22];
+var RECOVERY_GRACE_MS = 20 * 6e4;
 function slots(now) {
   const day = new Date(now + 9 * 36e5).toISOString().slice(0, 10);
   return HOURS.map((hour) => ({

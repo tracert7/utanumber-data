@@ -1,11 +1,11 @@
 {
-  "build": "prevention-20261218",
-  "builtAt": "2026-12-17T17:13:15.161Z",
+  "build": "github-only-20261226",
+  "builtAt": "2026-12-25T23:59:00.155Z",
   "catalogSongs": 6645,
   "statePolicy": "Offline test input only; never upload state.json.gz or overwrite server block records",
   "offlineState": {
-    "sha256": "7739a2fa24693088fb19eb79c471b250415fdce5ff9d104734200763bb7141ae",
-    "updatedAt": "2026-12-17T16:53:26.824Z"
+    "sha256": "8dc7681b5d1ab344717746b58ca23c68fb0e353adc1fefbece604d05b4eec350",
+    "updatedAt": "2026-12-25T14:42:47.047Z"
   },
   "dependencies": {
     "cheerio": "1.2.0",
@@ -88,7 +88,7 @@
     },
     {
       "file": "deploy/refresh-slot-entry.ts",
-      "sha256": "f6aeb150459234089e40a94f35f42a7eceea7165a298d9de2f606287d4d74cd7"
+      "sha256": "ddd606dee86bda64fc75279060c75d9f558157f49dc6ad6b4d33cda998c0b09e"
     },
     {
       "file": "deploy/schedule-watchdog-entry.ts",
@@ -96,7 +96,7 @@
     },
     {
       "file": "deploy/schedule-watchdog-workflow.yml",
-      "sha256": "dd20ff7c1c10f1ff977f6031499a4ddc1ec4b34c1250e106f6051417a53e0441"
+      "sha256": "dfadc1efafed19b87dff73986c52603df16f2ff9e4c8cef1c7864e4c70644a3a"
     },
     {
       "file": "node_modules/entities/lib/esm/decode.js",
@@ -156,7 +156,7 @@
     },
     {
       "file": "scripts/lib/schedule-recovery.ts",
-      "sha256": "9f08fd66404e972b038cf124bad167c620d3310772e5ab2eea621aa210e6630c"
+      "sha256": "67b59525ced5912909e4cabc239ded9b7c8c4f3696e800c53a826bef5d51ef82"
     },
     {
       "file": "scripts/lib/title-source-client.ts",
@@ -250,7 +250,7 @@
     },
     {
       "file": "monitor.mjs",
-      "sha256": "1fe224a4679081b93d552aa3a4e2a879a7089479799758199b9b6dea21c9afa9"
+      "sha256": "7fa2216042550a012bfd36b862bfb07dfe4d3487e2fd281ac365b6b9bec15de5"
     },
     {
       "file": "seed.json.gz",
@@ -266,11 +266,11 @@
     },
     {
       "file": "schedule-watchdog.mjs",
-      "sha256": "9619a5963d804b9f21e0ba47a19f30964e965d37206c70130038efc76523fefb"
+      "sha256": "d21a741854bcf3799c73b0bc50fb787770d656301cb591db53ccd968dca9208c"
     },
     {
       "file": "refresh-slot.mjs",
-      "sha256": "60aa9124874c9220890073904b416231bf15b398fe28a47d0d776d59d569ae31"
+      "sha256": "1cab106dc269cfbbf35134ed1205b47d674077db2bde32e67d815dfb98f0a6a1"
     },
     {
       "file": "pages-delivery-self-test.mjs",
@@ -298,7 +298,7 @@
     },
     {
       "file": ".github/workflows/recovery.yml",
-      "sha256": "dd20ff7c1c10f1ff977f6031499a4ddc1ec4b34c1250e106f6051417a53e0441"
+      "sha256": "dfadc1efafed19b87dff73986c52603df16f2ff9e4c8cef1c7864e4c70644a3a"
     }
   ]
 }

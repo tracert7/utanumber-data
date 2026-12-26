@@ -4,37 +4,40 @@ import { gunzipSync } from "node:zlib";
 
 // scripts/lib/schedule-recovery.ts
 var HOURS = [6, 10, 14, 18, 22];
-function slots(now2) {
-  const day = new Date(now2 + 9 * 36e5).toISOString().slice(0, 10);
+var RECOVERY_GRACE_MS = 20 * 6e4;
+function slots(now) {
+  const day = new Date(now + 9 * 36e5).toISOString().slice(0, 10);
   return HOURS.map((hour) => ({
     key: `${day}-${hour}`,
     start: Date.parse(`${day}T${String(hour).padStart(2, "0")}:17:00+09:00`)
   }));
 }
-function activeSlot(now2) {
-  return slots(now2).filter((s) => s.start <= now2).at(-1) ?? slots(now2 - 864e5).at(-1);
+function activeSlot(now) {
+  return slots(now).filter((s) => s.start <= now).at(-1) ?? slots(now - 864e5).at(-1);
+}
+function planCollection(now, feed, event, recoverySlot) {
+  const current = activeSlot(now);
+  const complete = !!feed && feed.errors.length === 0 && Date.parse(feed.monthly?.checkedAt ?? "") >= current.start && Date.parse(feed.top100?.checkedAt ?? "") >= current.start;
+  const automatic = event === "schedule" || event === "push" || !!recoverySlot;
+  const expired = !!recoverySlot && recoverySlot !== current.key;
+  const skipCollection = expired || automatic && complete;
+  const reason = expired ? "recovery-window-expired" : skipCollection ? "both-lists-already-verified" : "collection-due";
+  return { slot: current.key, skipCollection, reason };
 }
 
 // deploy/refresh-slot-entry.ts
-var now = Date.now();
-var current = activeSlot(now);
 var state = JSON.parse(
   gunzipSync(await fs.readFile("state.json.gz"), { maxOutputLength: 64 * 1024 * 1024 }).toString(
     "utf8"
   )
 );
-var feed = state["public/discovery.json"];
-var automatic = process.env.GITHUB_EVENT_NAME === "schedule" || !!process.env.RECOVERY_SLOT;
-var fresh = current && Date.parse(feed?.monthly?.checkedAt) >= current.start && Date.parse(feed?.top100?.checkedAt) >= current.start && !feed.errors?.length;
-var expiredRecovery = process.env.RECOVERY_SLOT && process.env.RECOVERY_SLOT !== current?.key;
-var skip = automatic && (fresh || expiredRecovery);
-if (process.env.GITHUB_OUTPUT)
-  await fs.appendFile(process.env.GITHUB_OUTPUT, `skip_collection=${!!skip}
-`);
-console.log(
-  JSON.stringify({
-    slot: current?.key,
-    skipCollection: !!skip,
-    reason: expiredRecovery ? "recovery-window-expired" : fresh ? "both-lists-already-verified" : "collection-due"
-  })
+var plan = planCollection(
+  Date.now(),
+  state["public/discovery.json"],
+  process.env.GITHUB_EVENT_NAME,
+  process.env.RECOVERY_SLOT
 );
+if (process.env.GITHUB_OUTPUT)
+  await fs.appendFile(process.env.GITHUB_OUTPUT, `skip_collection=${plan.skipCollection}
+`);
+console.log(JSON.stringify(plan));

@@ -2,7 +2,12 @@ name: Recover missed UtaNumber refresh
 on:
   workflow_dispatch:
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    # The first check after each :17 refresh and its 20-minute grace period is :38.
+    # Spread checks away from the health workflow and from the top of the hour.
+    - cron: '8 * * * *'
+    - cron: '23 * * * *'
+    - cron: '38 * * * *'
+    - cron: '53 * * * *'
   workflow_run:
     workflows: [Monitor UtaNumber public data, Refresh and publish UtaNumber data]
     types: [completed]
